@@ -268,8 +268,9 @@ func (e *Editor) lining(from geom.Point, t element.Type, m Modifiers) gesture {
 	el := e.newElement(t, from)
 	el.Points = []geom.Point{{}, {}}
 	if t == element.Arrow {
-		head := element.HeadArrow
-		el.EndArrowhead = &head
+		for n, head := range e.heads {
+			setHead(el, end(n), head)
+		}
 	}
 	e.place(el)
 	e.selectOnly(setOf(el))

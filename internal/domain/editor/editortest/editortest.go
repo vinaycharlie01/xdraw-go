@@ -14,6 +14,7 @@ import (
 	"testing"
 
 	"github.com/vinaycharlie01/xdraw-go/internal/domain/editor"
+	"github.com/vinaycharlie01/xdraw-go/internal/domain/element"
 	"github.com/vinaycharlie01/xdraw-go/internal/domain/geom"
 )
 
@@ -136,6 +137,16 @@ func Parse(step string) (Step, error) {
 		}
 	}
 	return s, nil
+}
+
+// Head reads which end of an arrow a step chooses a head for, and the head,
+// which is "" for none.
+func Head(what string) (end string, head element.Arrowhead, ok bool) {
+	end, name, ok := strings.Cut(what, " ")
+	if name == "none" {
+		name = ""
+	}
+	return end, element.Arrowhead(name), ok
 }
 
 // Check compares an editor with what was recorded, but for the hint.

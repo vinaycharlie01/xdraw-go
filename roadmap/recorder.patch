@@ -1,28 +1,34 @@
 diff --git a/backend/tools/uiparity/play.go b/backend/tools/uiparity/play.go
-index b59389a..c2c2474 100644
+index b59389a..c5851ea 100644
 --- a/backend/tools/uiparity/play.go
 +++ b/backend/tools/uiparity/play.go
-@@ -50,6 +50,8 @@ var modifiers = map[string]chromedp.Modifier{
+@@ -50,7 +50,11 @@ var modifiers = map[string]chromedp.Modifier{
  //	double x,y              click it twice
  //	move x,y
  //	drag x,y x,y…           press at the first point, release at the last
 +//	press x,y x,y…          the same, but don't release
 +//	drop x,y x,y…           go on after press, and release at the last point
  //	wheel x,y dx,dy
++//	choose name             a button of the panel, by its data-testid
++//	choose arrowhead_end x  what an end of an arrow looks like, or none
  func parse(step string) (action, error) {
  	verb, what, _ := strings.Cut(step, " ")
-@@ -74,6 +76,10 @@ func parse(step string) (action, error) {
+ 	words := strings.Split(verb, "+")
+@@ -74,6 +78,13 @@ func parse(step string) (action, error) {
  			return nil, wrong
  		}
  		return drag([]point{at}, held), nil
 +	case "choose":
++		if end, head, ok := strings.Cut(what, " "); ok {
++			return chooseHead(end, head)
++		}
 +		return chromedp.Func(func(ctx context.Context, t *chromedp.Target) error {
 +			return chromedp.Do(ctx, chromedp.Evaluate[chromedp.Void](fmt.Sprintf("document.querySelector('[data-testid=%q]').click()", what)), chromedp.Sleep(frame))
 +		}), nil
  	case "key":
  		return steps(key(input.DispatchKeyEventTypeRawKeyDown, what, held), key(input.DispatchKeyEventTypeKeyUp, what, held)), nil
  	case "type":
-@@ -90,9 +96,13 @@ func parse(step string) (action, error) {
+@@ -90,9 +101,13 @@ func parse(step string) (action, error) {
  	case verb == "double" && len(points) == 1:
  		return steps(drag(points, held), click(points[0], 2)), nil
  	case verb == "tap" && len(points) == 1, verb == "drag" && len(points) > 1:
@@ -38,7 +44,7 @@ index b59389a..c2c2474 100644
  	case verb == "wheel" && len(points) == 2:
  		return wheel(points[0], points[1], held), nil
  	}
-@@ -122,15 +132,27 @@ func steps(actions ...action) action {
+@@ -122,15 +137,27 @@ func steps(actions ...action) action {
  
  // drag presses the button at the first point and releases it at the last.
  func drag(points []point, held chromedp.Modifier) action {
@@ -72,7 +78,7 @@ index b59389a..c2c2474 100644
  }
  
  func mouse(kind input.DispatchMouseEventType, at point, held chromedp.Modifier, down bool) action {
-@@ -240,6 +262,12 @@ func readOutcome(document string) (outcome, error) {
+@@ -240,6 +267,12 @@ func readOutcome(document string) (outcome, error) {
  	state := saved.AppState
  	o.Tool, o.Locked = state.ActiveTool.Type, state.ActiveTool.Locked
  	o.Scroll, o.Zoom = point{state.ScrollX, state.ScrollY}, state.Zoom.Value
@@ -85,7 +91,7 @@ index b59389a..c2c2474 100644
  	for i, e := range saved.Elements {
  		if id, _ := e["id"].(string); state.SelectedElementIds[id] {
  			o.Selected = append(o.Selected, i)
-@@ -247,7 +275,53 @@ func readOutcome(document string) (outcome, error) {
+@@ -247,7 +280,80 @@ func readOutcome(document string) (outcome, error) {
  		for _, field := range arbitrary {
  			delete(e, field)
  		}
@@ -138,4 +144,31 @@ index b59389a..c2c2474 100644
 +		up = append(up, press(input.DispatchKeyEventTypeKeyUp, 0))
 +	}
 +	return steps(append(append(down, a), up...)...)
++}
++
++// heads are the names of the arrowheads in the picker.
++var heads = map[string]string{
++	"none": "None", "arrow": "Arrow", "triangle": "Triangle", "triangle_outline": "Triangle (outline)",
++	"circle": "Circle", "circle_outline": "Circle (outline)", "diamond": "Diamond", "diamond_outline": "Diamond (outline)", "bar": "Bar",
++	"cardinality_one": "Cardinality (one)", "cardinality_many": "Cardinality (many)", "cardinality_one_or_many": "Cardinality (one or many)",
++	"cardinality_exactly_one": "Cardinality (exactly one)", "cardinality_zero_or_one": "Cardinality (zero or one)", "cardinality_zero_or_many": "Cardinality (zero or many)",
++}
++
++// chooseHead opens the picker of an end, picks an arrowhead and closes it.
++func chooseHead(end, head string) (action, error) {
++	name, ok := heads[head]
++	if !ok || end != "arrowhead_start" && end != "arrowhead_end" {
++		return nil, fmt.Errorf("unknown arrowhead %q of %q", head, end)
++	}
++	run := func(script string) action {
++		return chromedp.Func(func(ctx context.Context, _ *chromedp.Target) error {
++			return chromedp.Do(ctx, chromedp.Evaluate[chromedp.Void](script), chromedp.Sleep(frame))
++		})
++	}
++	trigger := fmt.Sprintf("document.querySelector('button[aria-label=%q]').click()", end)
++	option := fmt.Sprintf(".picker [aria-label=%q]", name)
++	return steps(run(trigger),
++		run(fmt.Sprintf("void (document.querySelector('%s') || document.querySelector('.picker-collapsible').click())", option)),
++		run(fmt.Sprintf("document.querySelector('%s').click()", option)),
++		run(trigger)), nil
 +}

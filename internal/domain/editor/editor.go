@@ -54,7 +54,8 @@ type Editor struct {
 	erasing   map[string]bool
 	writing   *writing
 	style     Style
-	arrowType ArrowType // of new arrows
+	arrowType ArrowType            // of new arrows
+	heads     [2]element.Arrowhead // of new arrows, "" for none
 	snapping  bool
 	guiding   guiding
 	document  document
@@ -80,6 +81,7 @@ func New(source Source, measurer text.Measurer) *Editor {
 	return &Editor{
 		source: source, measurer: measurer, tools: tool.NewState(), view: View{Zoom: 1},
 		background: drawing.DefaultBackground, style: defaultStyle(), arrowType: Round,
+		heads:    [2]element.Arrowhead{endEnd: element.HeadArrow},
 		document: document{raw: map[string]map[string]json.RawMessage{}},
 	}
 }

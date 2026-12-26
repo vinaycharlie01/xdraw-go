@@ -76,6 +76,10 @@ func play(t *testing.T, e *editor.Editor, step string, at *geom.Point) {
 			e.ClickTool(tool.Type(s.What))
 		}
 	case "choose":
+		if end, head, ok := editortest.Head(s.What); ok {
+			e.SetArrowhead(end == "arrowhead_start", head)
+			return
+		}
 		choose, ok := buttons[s.What]
 		if !ok {
 			t.Fatalf("no button %q", s.What)

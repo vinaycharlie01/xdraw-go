@@ -2,60 +2,12 @@
 
 Prompts for the pending tasks of this phase of the [roadmap](../ROADMAP.md). Copy one into an AI that works in this repository. How they are used, and what all have in common, is in the [README](README.md).
 
-- [1.5 Arrowheads for both ends](#15-arrowheads-for-both-ends)
 - [1.6 Edit the points of a line](#16-edit-the-points-of-a-line)
 - [1.7 Lines and polygons](#17-lines-and-polygons)
 - [1.8 Text at the end of an arrow](#18-text-at-the-end-of-an-arrow)
 - [1.9 Settings for attaching arrows](#19-settings-for-attaching-arrows)
 - [1.10 Drag the label of an arrow](#110-drag-the-label-of-an-arrow)
 - [1.11 Modifier keys act at once](#111-modifier-keys-act-at-once)
-
-## 1.5 Arrowheads for both ends
-
-```text
-You work on Xdraw, a whiteboard app that is ported from TypeScript to Go. You are in its repository.
-Do task 1.5 of ROADMAP.md, "Arrowheads for both ends", completely, and no other task.
-
-First read CLAUDE.md, backend/README.md and roadmap/README.md, and follow them. They say how to run the old app, record its behavior, and check your work. The old app decides: if this prompt and its source disagree, follow the source, and say so at the end.
-
-GOAL
-A person chooses what the start and the end of an arrow look like.
-
-WHAT IT DOES
-- The panel has a section "Arrowheads" with two buttons, one per end. Each opens a picker with none, arrow, triangle, triangle_outline, circle, circle_outline, diamond, diamond_outline and bar, and behind "More options" the ones for cardinality: one, many, one_or_many, exactly_one, zero_or_one, zero_or_many. Take the order, the groups and the keys of the picker from the source.
-- The choice changes all selected arrows, and is the style of the next one. When selected arrows differ, nothing is marked.
-- A double click on an end of an arrow switches its head on and off, as `handleCanvasDoubleClick` does it. The hint for it is `hints.toggleArrowhead`.
-- An elbow arrow is routed again after a change, as its heads need space.
-
-OLD SOURCE, at commit bab6b59
-- frontend/packages/xdraw/actions/actionProperties.tsx
-- frontend/packages/element/src/arrowheads.ts
-- frontend/packages/xdraw/components/IconPicker.tsx
-- frontend/packages/xdraw/components/App.tsx
-- frontend/packages/xdraw/components/HintViewer.tsx
-
-WHERE IT GOES
-- The heads are drawn already: `backend/internal/domain/element/arrowhead.go`. Only choosing them is missing.
-- A method on the editor next to `SetArrowType` in `backend/internal/domain/editor/arrowtype.go`, and a section in `sectionsOf` in `backend/internal/adapter/primary/ui/panel.go`.
-
-WHAT TO TEST
-- every kind at the start and at the end
-- two arrows with different heads, one choice for both
-- the next arrow has the chosen heads
-- double click on the start, on the end, twice, on a line, and on an elbow arrow
-- bound elbow arrow with every size of head
-- undo
-
-TAKE CARE
-- Lines have no heads: the section only shows for arrows.
-
-DONE WHEN
-- The app does all of the above, and looks like the old app.
-- What can be recorded is in cases.json and passes on the editor and in the window. The rest has tables of tests.
-- `task check` passes, with no test removed, skipped or weakened.
-- ROADMAP.md and this prompt are updated in the same commit, as roadmap/README.md says.
-Then tell what you did, what you checked and how, and what is still different.
-```
 
 ## 1.6 Edit the points of a line
 
