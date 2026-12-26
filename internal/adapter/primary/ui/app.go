@@ -71,6 +71,8 @@ type App struct {
 	lit     geom.Point // the point of a line that glows
 	unsaved bool       // the drawing changed since it was kept
 	tip     tip
+
+	scrolled *ui.ScrollState // the panel, which is made anew when it changes
 }
 
 // New returns the editor with the drawing that was on the desk.
@@ -85,7 +87,7 @@ func New(c Config) (*App, error) {
 	a := &App{
 		Config: c, editor: editor.New(c.Source, c.Fonts), painter: newPainter(c.Fonts, c.Source.Now()),
 		tick: ui.NewSignal(0), menu: ui.NewSignal(""), theme: ui.NewSignal(theme), more: ui.NewSignal(false), message: ui.NewSignal(""),
-		cursor: ui.NewSignal(s.CursorDefault), tip: newTip(),
+		cursor: ui.NewSignal(s.CursorDefault), tip: newTip(), scrolled: ui.NewScrollState(),
 	}
 	data, err := c.Desk.Drawing(context.Background())
 	switch {

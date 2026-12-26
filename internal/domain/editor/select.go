@@ -70,7 +70,7 @@ func (e *Editor) selecting(at, p geom.Point, m Modifiers) gesture {
 			if geom.Distance(at, to) < need {
 				return
 			}
-			dragged = true
+			dragged, e.dragging = true, true
 			if m.Alt {
 				originals := e.now.selected
 				copied = distance()

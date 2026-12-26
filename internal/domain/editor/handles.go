@@ -312,6 +312,7 @@ func (e *Editor) turning() gesture {
 	single := len(e.now.selected) == 1
 	return gesture{
 		move: func(at geom.Point, m Modifiers) {
+			e.dragging = true
 			p := e.view.Scene(at)
 			angle := 5*math.Pi/2 + math.Atan2(p[1]-center[1], p[0]-center[0])
 			if m.Shift {
@@ -381,6 +382,7 @@ func (e *Editor) resizing(from geom.Point, side Side) gesture {
 	}
 	return gesture{
 		move: func(at geom.Point, m Modifiers) {
+			e.dragging = true
 			p := e.view.Scene(at)
 			p = p.Translate(e.snapSide(selected, side, geom.VectorFrom(p, from), m)).Rotate(center, -b.angle)
 			p = geom.Point{p[0] - off[0], p[1] - off[1]}

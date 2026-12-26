@@ -102,9 +102,6 @@ func (a *App) panel() {
 		a.tick.Get()
 		l := look{sections: sectionsOf(a.editor), style: a.editor.Style(), arrow: a.editor.ArrowType()}
 		l.style.Opacity = 0
-		if a.editor.Pressed() { // nothing in the way while drawing
-			return look{}
-		}
 		l.heads[0], l.heads[1] = a.editor.Arrowheads()
 		if open := a.menu.Get(); pickers[open] {
 			l.open = open
@@ -112,11 +109,12 @@ func (a *App) panel() {
 		return l
 	}, func(l look) {
 		if !l.opacity && !l.selected {
+			a.scrolled = ui.NewScrollState() // the next one starts at its top
 			return
 		}
 		most := func() float32 { return a.context.Size().Get().Height - panelTop - panelBottom }
 		ui.Column().Label("Selected shape actions").Style(islandLook, s.Left(panelLeft), s.Top(panelTop), s.Width(panelWidth), s.MaxHeight(most),
-			s.Overflow(s.Scroll), s.Padding(panelPadding), s.Gap(12), s.FontSize(12)).Children(func() { a.sections(l) })
+			s.Overflow(s.Scroll), s.Padding(panelPadding), s.Gap(12), s.FontSize(12)).TrackScroll(a.scrolled).Children(func() { a.sections(l) })
 		a.picker(l)
 	})
 }

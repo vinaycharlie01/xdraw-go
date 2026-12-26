@@ -51,6 +51,7 @@ type Editor struct {
 	box       *element.Bounds
 	near      *Attachment // what the arrow being drawn or bent would be attached to
 	bent      bool        // an arrow, by the pressed pointer
+	dragging  bool        // what is selected, by the pressed pointer
 	erasing   map[string]bool
 	picking   picking
 	writing   *writing
@@ -131,6 +132,10 @@ func (e *Editor) Panning() bool { return e.space || e.tools.Active.Type == tool.
 
 // Pressed tells whether a pointer is down on the canvas.
 func (e *Editor) Pressed() bool { return e.gesture.move != nil }
+
+// Dragging tells whether what is selected is being moved, resized or turned. A
+// press alone does none of it.
+func (e *Editor) Dragging() bool { return e.Pressed() && e.dragging }
 
 // Bending tells whether a point of an arrow is being dragged.
 func (e *Editor) Bending() bool { return e.Pressed() && e.bent || e.line != nil && e.line.bent }

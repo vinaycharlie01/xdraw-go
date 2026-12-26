@@ -79,7 +79,7 @@ func (e *Editor) Move(at geom.Point, m Modifiers) {
 // Up releases the pointer.
 func (e *Editor) Up(at geom.Point, m Modifiers) {
 	g, bent := e.gesture, e.bent
-	e.gesture, e.bent = gesture{}, false
+	e.gesture, e.bent, e.dragging = gesture{}, false, false
 	if g.up != nil {
 		g.up(at, m)
 		e.unguide()

@@ -232,7 +232,7 @@ func (a *App) hint() string {
 
 func (a *App) selectionHint(key, named func(string) string, ctrl, alt string) string {
 	selected := a.editor.Selection()
-	if a.editor.Writing() != nil || a.editor.Pressed() {
+	if a.editor.Writing() != nil {
 		return ""
 	}
 	if len(selected) == 0 {
@@ -255,6 +255,9 @@ func (a *App) selectionHint(key, named func(string) string, ctrl, alt string) st
 	case element.Arrow:
 		return a.Texts.Text("hints.lineEditor_info", "shortcut_1", key(named(ctrl)), "shortcut_2", key(named(ctrl)+" + "+named("enter")))
 	case element.Rect, element.Diamond, element.Ellipse, element.StickyNote:
+		if a.editor.Dragging() {
+			return ""
+		}
 		label := a.Texts.Text("hints.bindTextToElement", "shortcut", key(named("enter")))
 		return label + ", " + a.Texts.Text("hints.createFlowchart", "shortcut", key(named(ctrl)+" + ↑↓"))
 	default:
