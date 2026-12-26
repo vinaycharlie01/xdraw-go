@@ -1,6 +1,7 @@
 *
-!backend/
+!go.mod
+!go.sum
+!cmd/
+!internal/
 
-backend/bin
-backend/data
 **/.env*.local
