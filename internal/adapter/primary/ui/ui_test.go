@@ -9,6 +9,7 @@ import (
 	"image/png"
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -156,6 +157,27 @@ var panel = map[string]string{
 	"sharp-arrow": "Sharp arrow", "round-arrow": "Curved arrow", "elbow-arrow": "Elbow arrow", "strokeWidth-bold": "Extra bold",
 }
 
+// chooseHead opens the picker of an end, picks an arrowhead and closes it.
+func (w *window) chooseHead(t *testing.T, end string, head element.Arrowhead) {
+	t.Helper()
+	i := slices.IndexFunc(allHeads, func(c headChoice) bool { return c.head == head })
+	if i < 0 {
+		t.Fatalf("no arrowhead %q", head)
+	}
+	click := func(label string) {
+		if err := w.Click(label); err != nil {
+			t.Fatal(err)
+		}
+		w.Frame()
+	}
+	click(end)
+	if i >= len(commonHeads) && !w.app.more.Peek() {
+		click("More options")
+	}
+	click(w.app.Texts.Text("labels.arrowhead_" + allHeads[i].label))
+	click(end)
+}
+
 // play does a step with the mouse or keyboard.
 func (w *window) play(t *testing.T, step string) {
 	t.Helper()
@@ -190,6 +212,10 @@ func (w *window) play(t *testing.T, step string) {
 			t.Fatal(err)
 		}
 	case "choose":
+		if end, head, ok := editortest.Head(s.What); ok {
+			w.chooseHead(t, end, head)
+			break
+		}
 		name, ok := panel[s.What]
 		if !ok {
 			t.Fatalf("no button %q", s.What)
@@ -269,10 +295,41 @@ func (w *window) shoot(t *testing.T, name string) {
 	}
 }
 
+// TestEditPoints starts editing the points of a line with the button in the panel.
+func TestEditPoints(t *testing.T) {
+	for _, tt := range []struct{ name, step, button string }{
+		{"line", "key l", "Edit line"},
+		{"arrow", "key a", "Edit arrow"},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			w := open(t, typesetter(t), &desk{})
+			w.play(t, tt.step)
+			w.play(t, "drag 500,300 600,350 700,400")
+			if err := w.Click(tt.button); err != nil {
+				t.Fatal(err)
+			}
+			w.Frame()
+			if w.app.editor.Edited() == nil {
+				t.Fatal("the points aren't edited")
+			}
+			if err := w.Click(tt.button); err == nil {
+				t.Error("the button is still there")
+			}
+			w.play(t, "tap 500,300")
+			if got := w.app.editor.Picked(); len(got) != 1 {
+				t.Errorf("picked %v, want one point", got)
+			}
+		})
+	}
+}
+
 // TestLook takes pictures of what the cases can't check. They are written to
 // the folder XDRAW_SHOTS names, for comparing with the React app by eye.
 func TestLook(t *testing.T) {
 	f := typesetter(t)
+	arrow := []string{"key a", "drag 500,300 600,350 700,400"}
+	crooked := []string{"key l", "tap 300,300", "move 400,200", "tap 400,200", "move 500,300", "tap 500,300", "move 600,250", "tap 600,250", "key Escape"}
+	crooked = crooked[:len(crooked):len(crooked)] // each case adds its own steps
 	for _, tt := range []struct {
 		name  string
 		steps []string
@@ -285,8 +342,14 @@ func TestLook(t *testing.T) {
 			"click selection", "double 390,205", "type Hello world", "key Escape", "click stickynote", "tap 900,480", "type Buy milk", "key Escape",
 			"click text", "tap 320,560", "type Text in Go\\nsecond line", "key Escape", "ctrl a", "ctrl g",
 		}},
+		{"arrow", arrow},
 		{"typing", []string{"click text", "tap 320,360", "type Hello there"}},
 		{"line", []string{"key l", "tap 300,200", "move 400,300", "tap 400,300", "move 500,250", "tap 500,250", "key Escape"}},
+		{"points", append(crooked, "ctrl Enter")},
+		{"points picked", append(crooked, "ctrl Enter", "tap 400,200", "shift+tap 500,300")},
+		{"points hover", append(crooked, "ctrl Enter", "move 500,300")},
+		{"points polygon", []string{"key l", "tap 300,300", "move 400,200", "tap 400,200", "move 500,300", "tap 500,300", "move 300,300", "tap 300,300", "ctrl Enter", "tap 300,300"}},
+		{"points box", append(crooked, "ctrl Enter", "shift+press 413,201 450,260 550,340")},
 		{"box", []string{"key r", "drag 400,300 500,350 600,420", "click selection", "drag 300,250 400,300 500,500"}},
 		{"guides move", []string{"key r", "drag 300,250 350,300 400,330", "key r", "drag 600,500 650,530 720,560", "alt s", "press 660,530 640,520 463,363"}},
 		{"guides gap", []string{
@@ -307,6 +370,21 @@ func TestLook(t *testing.T) {
 				w.play(t, step)
 			}
 			w.shoot(t, "go-"+tt.name)
+		})
+	}
+	for _, end := range []string{startPicker, endPicker} {
+		t.Run(end, func(t *testing.T) {
+			w := open(t, f, &desk{})
+			for _, step := range arrow {
+				w.play(t, step)
+			}
+			for _, label := range []string{end, "More options"} {
+				if err := w.Click(label); err != nil {
+					t.Fatal(err)
+				}
+				w.Frame()
+			}
+			w.shoot(t, "go-"+end)
 		})
 	}
 	for _, menu := range []string{"Menu", "More tools"} {
@@ -417,6 +495,7 @@ func TestActions(t *testing.T) {
 		{"sloppiness", drawn, nil, []string{"Cartoonist"}, nil, func(w *window) (any, any) { return first(w.app.editor).Roughness, 2.0 }},
 		{"sharp edges", drawn, nil, []string{"Sharp"}, nil, func(w *window) (any, any) { return first(w.app.editor).Roundness == nil, true }},
 		{"arrow type", []string{"key a", "drag 300,300 400,400 500,500"}, nil, []string{"Elbow arrow"}, nil, func(w *window) (any, any) { return first(w.app.editor).Elbowed, true }},
+		{"no arrowheads for lines", []string{"key l", "drag 300,300 400,400 500,500"}, nil, nil, nil, func(w *window) (any, any) { return w.HasText("Arrowheads"), false }},
 		{"no edges for arrows", []string{"key a", "drag 300,300 400,400 500,500"}, nil, nil, nil, func(w *window) (any, any) { return w.HasText("Edges"), false }},
 		{"no arrow type for lines", []string{"key l", "drag 300,300 400,400 500,500"}, nil, nil, nil, func(w *window) (any, any) { return w.HasText("Arrow type"), false }},
 		{"panel after turning", []string{"key r", rectangle, "drag 500,280 600,360 640,360"}, nil, []string{"Dashed"}, nil, func(w *window) (any, any) { return first(w.app.editor).StrokeStyle, "dashed" }},

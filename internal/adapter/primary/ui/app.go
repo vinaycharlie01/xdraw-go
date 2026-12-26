@@ -51,6 +51,7 @@ type App struct {
 	// tick counts the changes, for what shows them.
 	tick    *ui.Signal[int]
 	menu    *ui.Signal[string] // the open menu, or ""
+	more    *ui.Signal[bool]   // all arrowheads show in their picker
 	message *ui.Signal[string]
 	cursor  *ui.Signal[s.CursorShape]
 	canvas  ui.Element
@@ -75,7 +76,7 @@ func New(c Config) (*App, error) {
 	}
 	a := &App{
 		Config: c, editor: editor.New(c.Source, c.Fonts), painter: newPainter(c.Fonts, c.Source.Now()),
-		tick: ui.NewSignal(0), menu: ui.NewSignal(""), message: ui.NewSignal(""),
+		tick: ui.NewSignal(0), menu: ui.NewSignal(""), more: ui.NewSignal(false), message: ui.NewSignal(""),
 		cursor: ui.NewSignal(s.CursorDefault), tip: newTip(),
 	}
 	data, err := c.Desk.Drawing(context.Background())
@@ -277,7 +278,7 @@ func (a *App) point(p ui.PointerEvent) {
 		a.do(func(e *editor.Editor) {
 			e.Up(a.at, m)
 			if a.clicks == 2 && p.Kind == ui.PointerRelease {
-				e.DoubleClick(a.at)
+				e.DoubleClick(a.at, m)
 			}
 		})
 	default:

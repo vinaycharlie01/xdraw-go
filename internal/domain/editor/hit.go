@@ -230,7 +230,7 @@ func (e *Editor) inSelection(p geom.Point) bool {
 	m := e.byID()
 	for _, el := range selected {
 		// these have no border around them
-		bare := el.IsElbowArrow() || el.IsLinear() && len(el.Points) < 3
+		bare := el.ID == e.now.edited || el.IsElbowArrow() || el.IsLinear() && len(el.Points) < 3
 		if within(m, el, p, e.threshold(el)) && (!bare || e.hits(m, el, p)) {
 			return true
 		}

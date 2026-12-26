@@ -69,6 +69,8 @@ func (e *Editor) Move(at geom.Point, m Modifiers) {
 		e.hover(e.view.Scene(at))
 	case startsOnGuides(e.tools.Active.Type) && e.writing == nil:
 		e.aimNew(e.view.Scene(at), m)
+	case e.Edited() != nil:
+		e.aimLoose(e.view.Scene(at), m)
 	case e.near != nil:
 		e.suggest(nil, at, false)
 	}
@@ -268,8 +270,9 @@ func (e *Editor) lining(from geom.Point, t element.Type, m Modifiers) gesture {
 	el := e.newElement(t, from)
 	el.Points = []geom.Point{{}, {}}
 	if t == element.Arrow {
-		head := element.HeadArrow
-		el.EndArrowhead = &head
+		for n, head := range e.heads {
+			setHead(el, end(n), head)
+		}
 	}
 	e.place(el)
 	e.selectOnly(setOf(el))
@@ -308,6 +311,9 @@ func (e *Editor) lining(from geom.Point, t element.Type, m Modifiers) gesture {
 		}
 		if t == element.Arrow {
 			e.dropEnd(id, e.view.Scene(at), m, drawn)
+		}
+		if e.tools.Active.Locked { // the next one is drawn right away
+			e.selectOnly(nil)
 		}
 		e.finish(id)
 	}}

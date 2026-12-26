@@ -38,6 +38,7 @@ var (
 // sections are the parts of the panel.
 type sections struct {
 	stroke, background, fill, width, dash, rough, edges, arrows, text, align, opacity, selected, many, grouped bool
+	line                                                                                                       string // names the button that edits the points of a line, or ""
 }
 
 // look is what the panel shows. The opacity isn't in it, as the panel would be
@@ -46,7 +47,8 @@ type look struct {
 	sections
 	style editor.Style
 	arrow editor.ArrowType
-	open  string // the color that is being picked
+	heads [2]element.Arrowhead // of the start and the end
+	open  string               // the picker that is open
 }
 
 // sectionsOf returns what can be changed. It ports SelectedShapeActions.
@@ -82,6 +84,12 @@ func sectionsOf(e *editor.Editor) sections {
 		selected:   len(selected) > 0, many: len(selected) > 1,
 		grouped: slices.ContainsFunc(selected, func(el *element.Element) bool { return len(el.GroupIDs) > 0 }),
 	}
+	if e.CanEditPoints() {
+		p.line = "labels.lineEditor.edit"
+		if selected[0].Type == element.Arrow {
+			p.line = "labels.lineEditor.editArrow"
+		}
+	}
 	p.rough = p.dash
 	p.align = any("text") || labels
 	p.fill = p.background && !any("stickynote") && !color.IsTransparent(e.Style().Background)
@@ -96,7 +104,8 @@ func (a *App) panel() {
 		if a.editor.Pressed() { // nothing in the way while drawing
 			return look{}
 		}
-		if open := a.menu.Get(); open == strokePicker || open == backgroundPicker {
+		l.heads[0], l.heads[1] = a.editor.Arrowheads()
+		if open := a.menu.Get(); pickers[open] {
 			l.open = open
 		}
 		return l
@@ -212,6 +221,9 @@ func (a *App) sections(l look) {
 			choice[string]{"align-center", say("labels.center"), "center"},
 			choice[string]{"align-right", say("labels.right"), "right"})
 	}
+	if l.arrows {
+		a.arrowheads(l)
+	}
 	if l.opacity {
 		a.opacity(say("labels.opacity"))
 	}
@@ -241,6 +253,9 @@ func (a *App) sections(l look) {
 			if l.grouped {
 				a.square(button{icon: "ungroup", label: say("labels.ungroup"), click: a.act((*editor.Editor).Ungroup)})
 			}
+			if l.line != "" {
+				a.square(button{icon: "edit-points", label: say(l.line), click: a.act((*editor.Editor).EditPoints)})
+			}
 		})
 	})
 }
@@ -253,13 +268,20 @@ func (a *App) press(key string, m editor.Modifiers) func() {
 const (
 	mainMenu, extraMenu            = "main", "extra"
 	strokePicker, backgroundPicker = "stroke", "background"
+	startPicker, endPicker         = "arrowhead_start", "arrowhead_end"
 )
+
+// pickers are the menus that belong to the panel.
+var pickers = map[string]bool{strokePicker: true, backgroundPicker: true, startPicker: true, endPicker: true}
 
 func (a *App) toggle(menu string) {
 	if a.menu.Peek() == menu {
 		menu = ""
 	}
 	a.menu.Set(menu)
+	if menu == "" {
+		a.canvas.Focus() // so that its keys work again
+	}
 }
 
 // colors shows the colors to pick from, and the current one.
@@ -317,7 +339,7 @@ func checkers(p *ui.Painter, r ui.Rect, radius float32) {
 
 // picker lets one mix any color.
 func (a *App) picker(l look) {
-	if l.open == "" {
+	if l.open != strokePicker && l.open != backgroundPicker {
 		return
 	}
 	now := l.style.Stroke

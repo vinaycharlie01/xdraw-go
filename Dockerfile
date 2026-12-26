@@ -6,9 +6,9 @@
 FROM --platform=${BUILDPLATFORM} golang:1.27 AS server
 
 WORKDIR /src
-COPY backend/go.mod backend/go.sum ./
+COPY go.mod go.sum ./
 RUN go mod download
-COPY backend .
+COPY . .
 ARG TARGETOS TARGETARCH
 RUN CGO_ENABLED=0 GOOS=${TARGETOS} GOARCH=${TARGETARCH} \
     go build -trimpath -ldflags "-s -w" -o /out/xdraw-server ./cmd/xdraw-server \

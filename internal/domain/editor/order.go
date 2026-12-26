@@ -103,6 +103,10 @@ func (e *Editor) Duplicate() {
 	if len(e.now.selected) == 0 || e.busy() {
 		return
 	}
+	if e.Edited() != nil {
+		e.doublePoints()
+		return
+	}
 	e.duplicate(geom.Vector{duplicateBy, duplicateBy})
 	e.capture()
 }

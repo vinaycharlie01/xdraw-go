@@ -20,6 +20,10 @@ var iconFiles embed.FS
 // filled is the end of the names of filled icons.
 const filled = "-filled"
 
+// headIcon is the start of the names of the icons of arrowheads. They show the
+// end of an arrow, and mirrored its start.
+const headIcon, mirrored = "head-", "-mirrored"
+
 var icons = readIcons()
 
 func readIcons() map[string]*ui.SVG {
@@ -35,6 +39,10 @@ func readIcons() map[string]*ui.SVG {
 		}
 		name := strings.TrimSuffix(f.Name(), ".svg")
 		out[name] = ui.MustParseSVG(data)
+		if strings.HasPrefix(name, headIcon) {
+			open, close := strings.Index(string(data), "<g"), strings.LastIndex(string(data), "</svg>")
+			out[name+mirrored] = ui.MustParseSVG([]byte(string(data[:open]) + `<g transform="translate(40 0) scale(-1 1)">` + string(data[open:close]) + "</g></svg>"))
+		}
 		if tool.Get(tool.Type(name)).Fillable {
 			out[name+filled] = ui.MustParseSVG([]byte(strings.Replace(string(data), `fill="none"`, `fill="currentColor"`, 1)))
 		}
@@ -55,6 +63,11 @@ var (
 		s.BoxShadow{Blur: 1, Color: s.RGBA(0, 0, 0, 0.17)},
 		s.BoxShadow{Blur: 3, Color: s.RGBA(0, 0, 0, 0.08)},
 		s.BoxShadow{Y: 7, Blur: 14, Color: s.RGBA(0, 0, 0, 0.05)},
+	)
+	popupShade = s.Shadow(
+		s.BoxShadow{Blur: 1, Color: s.RGBA(0, 0, 0, 0.17)},
+		s.BoxShadow{Blur: 3, Color: s.RGBA(0, 0, 0, 0.08)},
+		s.BoxShadow{Y: 7, Blur: 14, Color: s.RGBA(0, 0, 0, 0.18)},
 	)
 )
 
@@ -208,7 +221,7 @@ func (a *App) hint() string {
 	}
 	switch a.editor.Tools().Active.Type {
 	case tool.Selection:
-		return a.selectionHint(key, named, ctrl)
+		return a.selectionHint(key, named, ctrl, alt)
 	case tool.Eraser:
 		return a.Texts.Text("hints.eraserRevert", "shortcut", key(named(alt)))
 	case tool.Arrow, tool.Line:
@@ -234,7 +247,7 @@ func (a *App) hint() string {
 	}
 }
 
-func (a *App) selectionHint(key, named func(string) string, ctrl string) string {
+func (a *App) selectionHint(key, named func(string) string, ctrl, alt string) string {
 	selected := a.editor.Selection()
 	if a.editor.Writing() != nil || a.editor.Pressed() {
 		return ""
@@ -244,6 +257,12 @@ func (a *App) selectionHint(key, named func(string) string, ctrl string) string 
 	}
 	if len(selected) > 1 {
 		return ""
+	}
+	if a.editor.Edited() != nil {
+		if len(a.editor.Picked()) > 0 {
+			return a.Texts.Text("hints.lineEditor_pointSelected", "shortcut_1", key(named("delete")), "shortcut_2", key(named(ctrl)+" + D"))
+		}
+		return a.Texts.Text("hints.lineEditor_nothingSelected", "shortcut_1", key(named("shift")), "shortcut_2", key(named(alt)))
 	}
 	switch el := selected[0]; el.Type {
 	case element.Text:

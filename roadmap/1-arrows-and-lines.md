@@ -2,114 +2,11 @@
 
 Prompts for the pending tasks of this phase of the [roadmap](../ROADMAP.md). Copy one into an AI that works in this repository. How they are used, and what all have in common, is in the [README](README.md).
 
-- [1.5 Arrowheads for both ends](#15-arrowheads-for-both-ends)
-- [1.6 Edit the points of a line](#16-edit-the-points-of-a-line)
 - [1.7 Lines and polygons](#17-lines-and-polygons)
 - [1.8 Text at the end of an arrow](#18-text-at-the-end-of-an-arrow)
 - [1.9 Settings for attaching arrows](#19-settings-for-attaching-arrows)
 - [1.10 Drag the label of an arrow](#110-drag-the-label-of-an-arrow)
 - [1.11 Modifier keys act at once](#111-modifier-keys-act-at-once)
-
-## 1.5 Arrowheads for both ends
-
-```text
-You work on Xdraw, a whiteboard app that is ported from TypeScript to Go. You are in its repository.
-Do task 1.5 of ROADMAP.md, "Arrowheads for both ends", completely, and no other task.
-
-First read CLAUDE.md, backend/README.md and roadmap/README.md, and follow them. They say how to run the old app, record its behavior, and check your work. The old app decides: if this prompt and its source disagree, follow the source, and say so at the end.
-
-GOAL
-A person chooses what the start and the end of an arrow look like.
-
-WHAT IT DOES
-- The panel has a section "Arrowheads" with two buttons, one per end. Each opens a picker with none, arrow, triangle, triangle_outline, circle, circle_outline, diamond, diamond_outline and bar, and behind "More options" the ones for cardinality: one, many, one_or_many, exactly_one, zero_or_one, zero_or_many. Take the order, the groups and the keys of the picker from the source.
-- The choice changes all selected arrows, and is the style of the next one. When selected arrows differ, nothing is marked.
-- A double click on an end of an arrow switches its head on and off, as `handleCanvasDoubleClick` does it. The hint for it is `hints.toggleArrowhead`.
-- An elbow arrow is routed again after a change, as its heads need space.
-
-OLD SOURCE, at commit bab6b59
-- frontend/packages/xdraw/actions/actionProperties.tsx
-- frontend/packages/element/src/arrowheads.ts
-- frontend/packages/xdraw/components/IconPicker.tsx
-- frontend/packages/xdraw/components/App.tsx
-- frontend/packages/xdraw/components/HintViewer.tsx
-
-WHERE IT GOES
-- The heads are drawn already: `backend/internal/domain/element/arrowhead.go`. Only choosing them is missing.
-- A method on the editor next to `SetArrowType` in `backend/internal/domain/editor/arrowtype.go`, and a section in `sectionsOf` in `backend/internal/adapter/primary/ui/panel.go`.
-
-WHAT TO TEST
-- every kind at the start and at the end
-- two arrows with different heads, one choice for both
-- the next arrow has the chosen heads
-- double click on the start, on the end, twice, on a line, and on an elbow arrow
-- bound elbow arrow with every size of head
-- undo
-
-TAKE CARE
-- Lines have no heads: the section only shows for arrows.
-
-DONE WHEN
-- The app does all of the above, and looks like the old app.
-- What can be recorded is in cases.json and passes on the editor and in the window. The rest has tables of tests.
-- `task check` passes, with no test removed, skipped or weakened.
-- ROADMAP.md and this prompt are updated in the same commit, as roadmap/README.md says.
-Then tell what you did, what you checked and how, and what is still different.
-```
-
-## 1.6 Edit the points of a line
-
-```text
-You work on Xdraw, a whiteboard app that is ported from TypeScript to Go. You are in its repository.
-Do task 1.6 of ROADMAP.md, "Edit the points of a line", completely, and no other task.
-
-First read CLAUDE.md, backend/README.md and roadmap/README.md, and follow them. They say how to run the old app, record its behavior, and check your work. The old app decides: if this prompt and its source disagree, follow the source, and say so at the end.
-
-GOAL
-A person edits a line or arrow point by point.
-
-WHAT IT DOES
-- Ctrl+Enter on a line or arrow, Enter or a double click on a line, or Ctrl+double click on an arrow starts it. Elbow arrows have no point editing.
-- Click selects a point, Shift+click several, and a box around points selects those. Dragging moves all selected ones.
-- Delete and Backspace remove the selected points, Ctrl+D duplicates them, and Alt+click adds one at the end.
-- Escape, Enter or a click outside ends it.
-- The hints are `hints.lineEditor_info`, `lineEditor_line_info`, `lineEditor_pointSelected` and `lineEditor_nothingSelected`.
-
-OLD SOURCE, at commit bab6b59
-- frontend/packages/element/src/linearElementEditor.ts
-- frontend/packages/xdraw/actions/actionLinearEditor.tsx
-- frontend/packages/xdraw/actions/actionDeleteSelected.tsx
-- frontend/packages/xdraw/actions/actionDuplicateSelection.tsx
-- frontend/packages/xdraw/actions/actionFinalize.tsx
-- frontend/packages/xdraw/components/App.tsx
-
-OLD TESTS, for more cases
-- frontend/packages/xdraw/tests/multiPointCreate.test.tsx
-
-WHERE IT GOES
-- A new file `backend/internal/domain/editor/points.go`. Dragging a point and bending exist: `Points`, `Bending`, `KnobAt` and `MovesAt` in `backend/internal/domain/editor/handles.go`.
-- Handles in `backend/internal/adapter/primary/ui/canvas.go`.
-
-WHAT TO TEST
-- start and end it in every way
-- drag one point, three points, and the first
-- remove one, all but one, and all
-- duplicate one and several
-- Alt+click for a new point
-- the same on a bound arrow, a turned line and a closed line
-- undo within it
-
-TAKE CARE
-- Points are relative to the first one: when that moves, x and y of the element change and all others too.
-- Fewer than two points remove the element.
-
-DONE WHEN
-- The app does all of the above, and looks like the old app.
-- What can be recorded is in cases.json and passes on the editor and in the window. The rest has tables of tests.
-- `task check` passes, with no test removed, skipped or weakened.
-- ROADMAP.md and this prompt are updated in the same commit, as roadmap/README.md says.
-Then tell what you did, what you checked and how, and what is still different.
-```
 
 ## 1.7 Lines and polygons
 
@@ -149,7 +46,7 @@ TAKE CARE
 - With too few points it can't be a polygon: see `canBecomePolygon`.
 
 OTHER TASKS
-It builds on: 1.6 helps, but is not needed. Check in ROADMAP.md what is done.
+It builds on: 1.6, which is done.
 
 DONE WHEN
 - The app does all of the above, and looks like the old app.

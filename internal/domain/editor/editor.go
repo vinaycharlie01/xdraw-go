@@ -52,9 +52,11 @@ type Editor struct {
 	near      *Attachment // what the arrow being drawn or bent would be attached to
 	bent      bool        // an arrow, by the pressed pointer
 	erasing   map[string]bool
+	picking   picking
 	writing   *writing
 	style     Style
-	arrowType ArrowType // of new arrows
+	arrowType ArrowType            // of new arrows
+	heads     [2]element.Arrowhead // of new arrows, "" for none
 	snapping  bool
 	guiding   guiding
 	document  document
@@ -67,6 +69,7 @@ type Editor struct {
 type content struct {
 	elements []*element.Element // bottom to top
 	selected map[string]bool
+	edited   string // the line whose points are edited, or ""
 }
 
 // gesture is what a pressed pointer does. The first call is for the press.
@@ -80,6 +83,7 @@ func New(source Source, measurer text.Measurer) *Editor {
 	return &Editor{
 		source: source, measurer: measurer, tools: tool.NewState(), view: View{Zoom: 1},
 		background: drawing.DefaultBackground, style: defaultStyle(), arrowType: Round,
+		heads:    [2]element.Arrowhead{endEnd: element.HeadArrow},
 		document: document{raw: map[string]map[string]json.RawMessage{}},
 	}
 }
@@ -268,6 +272,9 @@ func (e *Editor) selectOnly(ids map[string]bool) {
 		}
 	}
 	e.now.selected = ids
+	if e.now.edited != "" && (len(ids) != 1 || !ids[e.now.edited]) {
+		e.stopEditing()
+	}
 	e.revision++
 }
 
@@ -278,6 +285,7 @@ func (e *Editor) use(next tool.State) {
 	e.unguide()
 	if before.Active.Type != next.Active.Type {
 		if next.Active.Type != tool.Selection {
+			e.leavePoints()
 			e.selectOnly(nil)
 		}
 		if next.Active.Type == tool.Freedraw {
@@ -344,6 +352,11 @@ func (e *Editor) Press(key string, m Modifiers) bool {
 		if key == "Enter" {
 			return e.enter()
 		}
+		if e.Edited() != nil && !e.busy() && e.writing == nil {
+			e.leavePoints()
+			e.capture()
+			return true
+		}
 	case "Delete", "Backspace":
 		e.deleteSelected()
 		return true
@@ -375,6 +388,11 @@ func (e *Editor) Press(key string, m Modifiers) bool {
 
 func (e *Editor) pressCtrl(key string, m Modifiers) bool {
 	switch key {
+	case "Enter":
+		if !e.CanEditPoints() {
+			return false
+		}
+		e.EditPoints()
 	case "z":
 		if m.Shift {
 			e.redo()
@@ -409,9 +427,14 @@ func (e *Editor) pressCtrl(key string, m Modifiers) bool {
 	return true
 }
 
-// enter starts typing in the selected shape or text.
+// enter starts typing in the selected shape or text, or editing the points of
+// the selected line.
 func (e *Editor) enter() bool {
 	selected := e.Selection()
+	if len(selected) == 1 && selected[0].Type == element.Line && e.CanEditPoints() && !e.busy() && e.writing == nil {
+		e.EditPoints()
+		return true
+	}
 	if len(selected) != 1 || e.busy() || selected[0].Type != element.Text && !holdsText(selected[0]) {
 		return false
 	}
@@ -454,6 +477,10 @@ func (e *Editor) deleteSelected() {
 	if e.line != nil || e.Pressed() || len(e.now.selected) == 0 {
 		return
 	}
+	if e.Edited() != nil {
+		e.removePoints()
+		return
+	}
 	// a frame alone is deleted without what is in it, which gets selected
 	frames, others := map[string]bool{}, false
 	for _, el := range e.Selection() {
@@ -480,7 +507,7 @@ func (e *Editor) deleteSelected() {
 }
 
 func (e *Editor) selectAll() {
-	if e.line != nil || e.Pressed() {
+	if e.line != nil || e.Pressed() || e.Edited() != nil {
 		return
 	}
 	ids := map[string]bool{}

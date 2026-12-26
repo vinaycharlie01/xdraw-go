@@ -419,7 +419,11 @@ func (e *Editor) placeLabel(shape, label *element.Element) {
 }
 
 // DoubleClick starts typing, in the text or shape at a place or in a new text.
-func (e *Editor) DoubleClick(at geom.Point) {
+// On a selected line it starts editing the points, and on an arrow with Ctrl.
+func (e *Editor) DoubleClick(at geom.Point, m Modifiers) {
+	if e.startsPoints(m) {
+		return
+	}
 	if e.tools.Active.Type == tool.Selection && !e.releaseSegment(e.view.Scene(at)) {
 		e.Write(at)
 	}
