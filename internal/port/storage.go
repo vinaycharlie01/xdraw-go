@@ -11,6 +11,8 @@ var (
 	ErrNotFound = errors.New("not found")
 	// ErrConflict is returned when someone else changed what is being changed.
 	ErrConflict = errors.New("changed by someone else meanwhile")
+	// ErrStored is returned for other data under the id of what never changes.
+	ErrStored = errors.New("already stored")
 	// ErrInvalidID is returned for an id that no client makes.
 	ErrInvalidID = errors.New("invalid id")
 )
