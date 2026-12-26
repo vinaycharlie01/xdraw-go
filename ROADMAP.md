@@ -2,7 +2,7 @@
 
 What the desktop app in Go has of the web app it replaces, and what is still missing. The goal is the same features, look and behavior. The list was made from the source of the web app: its actions, tools, shortcuts, menus and dialogs.
 
-**75 features are pending.** They are done one by one, from top to bottom.
+**74 features are pending.** They are done one by one, from top to bottom.
 
 | Phase | Done | Pending |
 | --- | --- | --- |
@@ -10,11 +10,11 @@ What the desktop app in Go has of the web app it replaces, and what is still mis
 | [2. Selecting and arranging](#2-selecting-and-arranging) | 1 | 14 |
 | [3. Shapes, text and style](#3-shapes-text-and-style) | 1 | 19 |
 | [4. Look of the app](#4-look-of-the-app) | 1 | 17 |
-| [5. Files and clipboard](#5-files-and-clipboard) | 0 | 11 |
+| [5. Files and clipboard](#5-files-and-clipboard) | 1 | 10 |
 | [6. Library, charts and diagrams](#6-library-charts-and-diagrams) | 0 | 4 |
 | [7. Working together](#7-working-together) | 0 | 6 |
 | [8. AI and the web](#8-ai-and-the-web) | 0 | 4 |
-| **Total** | **14** | **75** |
+| **Total** | **15** | **74** |
 
 S, M and L are the sizes of the work: small, medium, large. The names after it are where the feature is in the old source, under `frontend/packages` or `frontend/xdraw-app` of commit `bab6b59`.
 
@@ -113,7 +113,7 @@ First, as most drawings use them.
 
 ## 5. Files and clipboard
 
-- [ ] [**5.1**](roadmap/5-files-and-clipboard.md#51-export-png) Export PNG, with scale and a check of the size · M · `scene/export.ts`
+- [x] **5.1** Export PNG, with scale and a check of the size · M · `scene/export.ts`
 - [ ] [**5.2**](roadmap/5-files-and-clipboard.md#52-export-dialog) Export dialog: preview, background, dark, padding, only the selection, drawing data in the image · M · `ImageExportDialog.tsx`
 - [ ] [**5.3**](roadmap/5-files-and-clipboard.md#53-open-a-picture-with-its-drawing) Open a PNG or SVG that has its drawing in it · S · `data/blob.ts`
 - [ ] [**5.4**](roadmap/5-files-and-clipboard.md#54-copy-as-a-picture) Copy as PNG (Shift+Alt+C) and as SVG · S · `actionClipboard.tsx`
@@ -195,7 +195,7 @@ The server part of AI exists.
 
 - [x] Toolbar, hints, properties panel, main menu, zoom and undo buttons
 - [x] Zoom and pan by wheel, pinch and keys
-- [x] Open and save `.xdraw`, open `.excalidraw`, export SVG
+- [x] Open and save `.xdraw`, open `.excalidraw`, export SVG and PNG
 - [x] Autosave on this computer
 - [x] Linux, macOS and Windows builds; only Linux has been run
 

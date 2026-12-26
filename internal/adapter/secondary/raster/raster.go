@@ -14,7 +14,6 @@ import (
 	imagecolor "image/color"
 	_ "image/gif" // for pictures in drawings
 	_ "image/jpeg"
-	"image/png"
 	"io"
 	"maps"
 	"math"
@@ -33,20 +32,23 @@ import (
 )
 
 const (
-	// maxPixels is how large an image, or a picture in it, may be. It takes
+	// maxPicture is how many pixels a picture in a drawing may have. It takes
 	// four bytes for each.
-	maxPixels = 64_000_000
+	maxPicture = 64_000_000
 	// firstSymbol is where characters start that the fonts may not have.
 	firstSymbol = 0x2000
 )
 
 // Rasterizer implements port.Rasterizer.
-type Rasterizer struct{ fonts port.Typesetter }
+type Rasterizer struct {
+	fonts  port.Typesetter
+	stripe int // how many pixels are drawn at once
+}
 
 var _ port.Rasterizer = (*Rasterizer)(nil)
 
 // New returns a rasterizer that writes with the fonts.
-func New(fonts port.Typesetter) *Rasterizer { return &Rasterizer{fonts: fonts} }
+func New(fonts port.Typesetter) *Rasterizer { return &Rasterizer{fonts: fonts, stripe: stripePixels} }
 
 // node is a tag of the SVG.
 type node struct {
@@ -102,43 +104,39 @@ func parse(svg string) (*node, map[string]*node, error) {
 }
 
 // PNG draws an SVG.
-func (r *Rasterizer) PNG(ctx context.Context, svg string) ([]byte, error) {
+func (r *Rasterizer) PNG(ctx context.Context, svg string, large bool) ([]byte, error) {
 	root, ids, err := parse(svg)
 	if err != nil {
 		return nil, err
 	}
-	width, height := math.Ceil(root.num("width")), math.Ceil(root.num("height"))
-	width, height = max(width, 1), max(height, 1)
-	if !(width*height <= maxPixels) {
-		return nil, fmt.Errorf("an image of %.0f by %.0f pixels is too large; use a smaller scale", width, height)
+	width, height := max(math.Round(root.num("width")), 1), max(math.Round(root.num("height")), 1)
+	if possible := max(width, height) <= maxEdge && width*height <= maxPixels; !possible || !large && width*height > largePixels {
+		return nil, &port.TooLarge{Width: int(min(width, math.MaxInt32)), Height: int(min(height, math.MaxInt32)), Possible: possible}
 	}
 	view, _, err := numbers(root.attrs["viewBox"])
 	if err != nil || len(view) != 4 || !(view[2] > 0) {
 		return nil, errors.New("read the SVG: it has no size")
 	}
 	scale := root.num("width") / view[2]
-	c := &canvas{
-		ctx: ctx, fonts: r.fonts, ids: ids, missing: map[string]bool{}, pictures: map[*node]image.Image{},
-		img: image.NewRGBA(image.Rect(0, 0, int(width), int(height))),
-	}
-	err = c.children(root, state{to: f64.Aff3{scale, 0, 0, 0, scale, 0}, inherited: map[string]string{}, opacity: 1})
+	c := canvas{ctx: ctx, fonts: r.fonts, ids: ids, missing: &notes{}, pictures: &album{}}
+	out, err := r.encode(ctx, int(width), int(height), func(part *image.RGBA) error {
+		c := c
+		c.img = part
+		return c.children(root, state{to: f64.Aff3{scale, 0, 0, 0, scale, 0}, inherited: map[string]string{}, opacity: 1})
+	})
 	if err != nil {
 		return nil, err
 	}
-	var out bytes.Buffer
-	if err := png.Encode(&out, c.img); err != nil {
-		return nil, fmt.Errorf("write the PNG: %w", err)
-	}
 	var all []string
 	for _, what := range []string{noFont, noPicture} {
-		if c.missing[what] {
+		if c.missing.has(what) {
 			all = append(all, what)
 		}
 	}
 	if len(all) > 0 {
-		return out.Bytes(), &port.Incomplete{Err: errors.New("it lacks " + strings.Join(all, ", and "))}
+		return out, &port.Incomplete{Err: errors.New("it lacks " + strings.Join(all, ", and "))}
 	}
-	return out.Bytes(), nil
+	return out, nil
 }
 
 // What can be missing from an image.
@@ -151,9 +149,9 @@ type canvas struct {
 	ctx      context.Context
 	fonts    port.Typesetter
 	ids      map[string]*node
-	img      *image.RGBA
-	missing  map[string]bool
-	pictures map[*node]image.Image // decoded; nil if that failed
+	img      *image.RGBA // the part of the image that is drawn
+	missing  *notes
+	pictures *album
 }
 
 // state is what a tag gets from those around it.
@@ -356,6 +354,9 @@ func (c *canvas) paint(o *outline, s state) {
 	if !(width > 0) {
 		return
 	}
+	if box(o.contours).Inset(-int(width*scale/2) - 2).Intersect(c.img.Bounds()).Empty() {
+		return // it is in another part of the image
+	}
 	contours := o.contours
 	if lengths, _, err := numbers(s.inherited["stroke-dasharray"]); err == nil && len(lengths) > 0 {
 		for i := range lengths {
@@ -423,13 +424,15 @@ func (c *canvas) text(n *node, s state) {
 	c.fonts.Draw(line, f, o)
 	c.paint(o, s)
 	for _, r := range line {
-		if r < firstSymbol || strings.TrimSpace(string(r)) == "" || c.missing[noFont] {
+		if r < firstSymbol || strings.TrimSpace(string(r)) == "" || c.missing.has(noFont) {
 			continue
 		}
 		var one outline
 		c.fonts.Draw(string(r), f, &one)
 		invisible := r >= 0x200b && r <= 0x200f || r >= 0x2028 && r <= 0x202e || r >= 0xfe00 && r <= 0xfe0f
-		c.missing[noFont] = len(one.contours) == 0 && !invisible
+		if len(one.contours) == 0 && !invisible {
+			c.missing.add(noFont)
+		}
 	}
 }
 
@@ -451,13 +454,9 @@ func (c *canvas) use(n *node, s state) {
 		return
 	}
 	from := symbol.children[0]
-	picture, seen := c.pictures[from]
-	if !seen {
-		picture = decode(from.attrs["href"])
-		c.pictures[from] = picture
-	}
+	picture := c.pictures.of(from)
 	if picture == nil {
-		c.missing[noPicture] = true
+		c.missing.add(noPicture)
 		return
 	}
 	w, h := n.num("width"), n.num("height")
@@ -498,7 +497,7 @@ func decode(url string) image.Image {
 		return nil
 	}
 	size, _, err := image.DecodeConfig(bytes.NewReader(data))
-	if err != nil || size.Width <= 0 || size.Height <= 0 || size.Width > maxPixels/size.Height {
+	if err != nil || size.Width <= 0 || size.Height <= 0 || size.Width > maxPicture/size.Height {
 		return nil
 	}
 	picture, _, err := image.Decode(bytes.NewReader(data))

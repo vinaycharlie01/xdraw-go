@@ -63,9 +63,15 @@ func (s *Exporter) PNG(ctx context.Context, file []byte, r port.ExportRequest) (
 	if svg == "" {
 		return nil, err
 	}
-	data, missing := s.pixels.PNG(ctx, svg)
+	data, missing := s.pixels.PNG(ctx, svg, r.Large)
 	if data == nil {
 		return nil, fmt.Errorf("export: %w", missing)
+	}
+	if r.Embed {
+		var failed error
+		if data, failed = drawing.Embed(data, file); failed != nil {
+			return nil, fmt.Errorf("export: %w", failed)
+		}
 	}
 	return data, cmp.Or(err, missing)
 }

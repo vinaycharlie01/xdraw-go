@@ -601,7 +601,7 @@ func TestActions(t *testing.T) {
 		{"save", drawn, nil, []string{"Menu", "Save to..."}, nil, func(w *window) (any, any) {
 			return bytes.Contains(w.chooser.saved["drawing.xdraw"], []byte(`"rectangle"`)), true
 		}},
-		{"export", drawn, nil, []string{"Menu", "Export image..."}, nil, func(w *window) (any, any) {
+		{"export", drawn, nil, []string{"Menu", "Export image...", "Export to SVG"}, nil, func(w *window) (any, any) {
 			return bytes.HasPrefix(bytes.TrimSpace(w.chooser.saved["drawing.svg"]), []byte("<svg")), true
 		}},
 		{"open", drawn, []byte(`{"type":"xdraw","elements":[]}`), []string{"Menu", "Open"}, nil, func(w *window) (any, any) { return len(w.app.editor.Elements()), 0 }},

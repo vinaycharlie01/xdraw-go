@@ -69,7 +69,7 @@ func TestPNG(t *testing.T) {
 			`<use href="#i" width="40" height="40" transform="translate(20 20) scale(-1 1) translate(-20 -20)"></use>`, at{{37, 20}: red}},
 	} {
 		t.Run(name, func(t *testing.T) {
-			data, err := r.PNG(t.Context(), svg(tt.inside))
+			data, err := r.PNG(t.Context(), svg(tt.inside), false)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -103,7 +103,7 @@ func TestPNGText(t *testing.T) {
 	r := rasterizer(t)
 	// ink is where the letters are, from left to right in the SVG
 	ink := func(attrs, letters string) (left, right int, err error) {
-		data, err := r.PNG(t.Context(), svg(`<text y="30" font-family="Nunito, sans-serif" font-size="16px" `+attrs+`>`+letters+`</text>`))
+		data, err := r.PNG(t.Context(), svg(`<text y="30" font-family="Nunito, sans-serif" font-size="16px" `+attrs+`>`+letters+`</text>`), false)
 		if data == nil {
 			t.Fatal(err)
 		}
@@ -159,13 +159,13 @@ func TestPNGInvalid(t *testing.T) {
 		"cancelled":    {cancelled, svg(`<rect width="1" height="1"></rect>`)},
 	} {
 		t.Run(name, func(t *testing.T) {
-			if data, err := r.PNG(tt.ctx, tt.svg); data != nil || err == nil {
+			if data, err := r.PNG(tt.ctx, tt.svg, false); data != nil || err == nil {
 				t.Errorf("got %d bytes and the error %v", len(data), err)
 			}
 		})
 	}
 	lost := svg(`<symbol id="i"><image href="data:image/svg+xml;base64,PHN2Zy8+" width="100%" height="100%"></image></symbol><use href="#i" width="9" height="9"></use>`)
-	if data, err := r.PNG(t.Context(), lost); data == nil || err == nil || !strings.Contains(err.Error(), "pictures") {
+	if data, err := r.PNG(t.Context(), lost, false); data == nil || err == nil || !strings.Contains(err.Error(), "pictures") {
 		t.Errorf("a picture that can't be read: %d bytes, error %v", len(data), err)
 	}
 }

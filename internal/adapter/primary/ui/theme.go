@@ -156,25 +156,37 @@ const (
 // themes has a button for each theme. The menu stays open, as in the React app.
 func (a *App) themes(top float32, shortcut string) {
 	say := a.Texts.Text
+	radios(say("labels.theme"), top, a.theme.Get, a.setTheme, []choice[string]{
+		{"sun", say("buttons.lightMode") + " - " + shortcut, lightTheme},
+		{"moon", say("buttons.darkMode") + " - " + shortcut, darkTheme},
+		{"desktop", say("buttons.systemMode"), systemTheme},
+	})
+}
+
+// radios are three buttons of which one is on, in a line of a menu. Those
+// without an icon show their label.
+func radios[T comparable](name string, top float32, chosen func() T, choose func(T), all []choice[T]) {
 	ui.Row().Style(s.Position(s.Absolute), s.Left(radiosTextLeft), s.Right(radiosRight), s.Top(top), s.Height(radiosHeight),
 		s.Align(s.Center), s.Justify(s.SpaceBetween)).Children(func() {
-		ui.Text(say("labels.theme"))
-		ui.DynamicOn(a.theme.Get, func(now string) {
+		ui.Text(name)
+		ui.DynamicOn(chosen, func(now T) {
 			ui.Row().Style(s.Width(radiosWidth), s.Height(radiosHeight), s.Padding(radioPadding), s.Gap(radioGap), s.Radius(radiosRadius),
 				s.BorderWidth(1), s.BorderColor(hoverFill)).Children(func() {
-				for _, t := range []struct{ icon, label, theme string }{
-					{"sun", say("buttons.lightMode") + " - " + shortcut, lightTheme},
-					{"moon", say("buttons.darkMode") + " - " + shortcut, darkTheme},
-					{"desktop", say("buttons.systemMode"), systemTheme},
-				} {
+				for _, c := range all {
 					shown, fill, over := primary, island, s.TextColor(brandHover)
-					if t.theme == now {
+					if c.value == now {
 						shown, fill, over = onPrimary, primary, s.Background(brandHover)
 					}
-					ui.ButtonBase().Label(t.label).Tooltip(t.label).OnClick(func() { a.setTheme(t.theme) }).
+					ui.ButtonBase().Label(c.label).Tooltip(c.label).OnClick(func() { choose(c.value) }).
 						Style(s.Width(radioWidth), s.Height(radioHeight), s.Padding(0), s.Radius(radioRadius), s.Cursor(s.CursorPointer),
 							s.TextColor(shown), s.Background(fill), s.Hover(over)).
-						Children(func() { ui.Icon(icons[t.icon]).Style(s.Width(iconSize), s.Height(iconSize)) })
+						Children(func() {
+							if c.icon == "" {
+								ui.Text(c.label)
+							} else {
+								ui.Icon(icons[c.icon]).Style(s.Width(iconSize), s.Height(iconSize))
+							}
+						})
 				}
 			})
 		})

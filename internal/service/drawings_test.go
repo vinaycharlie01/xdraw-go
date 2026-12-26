@@ -21,7 +21,7 @@ import (
 
 type fakePixels struct{ err error }
 
-func (f fakePixels) PNG(_ context.Context, svg string) ([]byte, error) {
+func (f fakePixels) PNG(_ context.Context, svg string, _ bool) ([]byte, error) {
 	return []byte("PNG of " + svg[:4]), f.err
 }
 

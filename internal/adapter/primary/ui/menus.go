@@ -99,7 +99,7 @@ func (a *App) mainMenu() {
 			a.items(
 				item{"open", say("buttons.load"), ctrl + "O", a.open, nil},
 				item{"save", say("buttons.export"), ctrl + "S", a.save, nil},
-				item{"export", say("buttons.exportImage"), ctrl + "Shift+E", a.export, nil},
+				item{"export", say("buttons.exportImage"), ctrl + "Shift+E", func() { a.toggle(exportMenu) }, nil},
 				item{"clear", say("buttons.clearReset"), "", a.act((*editor.Editor).Clear), nil},
 				// it stays open, as in the React app
 				item{"", say("buttons.objectsSnapMode"), alt + "S", func() { a.do((*editor.Editor).ToggleSnapping) }, a.editor.Snapping},

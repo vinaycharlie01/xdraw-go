@@ -58,6 +58,7 @@ type App struct {
 	theme   *ui.Signal[string] // the chosen one
 	more    *ui.Signal[bool]   // all arrowheads show in their picker
 	message *ui.Signal[string]
+	image   *imaging
 	cursor  *ui.Signal[s.CursorShape]
 	canvas  ui.Element
 	overlay ui.Element // over everything else, for the eraser
@@ -89,9 +90,13 @@ func New(c Config) (*App, error) {
 	if err != nil {
 		return nil, err
 	}
+	image, err := newImaging(c.Desk)
+	if err != nil {
+		return nil, err
+	}
 	a := &App{
 		Config: c, editor: editor.New(c.Source, c.Fonts), painter: newPainter(c.Fonts, c.Source.Now()),
-		tick: ui.NewSignal(0), menu: ui.NewSignal(""), theme: ui.NewSignal(theme), more: ui.NewSignal(false), message: ui.NewSignal(""),
+		tick: ui.NewSignal(0), menu: ui.NewSignal(""), theme: ui.NewSignal(theme), more: ui.NewSignal(false), message: ui.NewSignal(""), image: image,
 		cursor: ui.NewSignal(s.CursorDefault), tip: newTip(), scrolled: ui.NewScrollState(),
 	}
 	data, err := c.Desk.Drawing(context.Background())
@@ -249,6 +254,8 @@ func (a *App) View() {
 		a.panel()
 		a.footer()
 		a.mainMenu()
+		a.exportMenu()
+		a.exporting()
 		a.toast()
 		a.tooltip()
 		a.eraser()
@@ -377,7 +384,7 @@ func (a *App) command(name string, m editor.Modifiers) bool {
 	case name == "s":
 		a.save()
 	case name == "e" && m.Shift:
-		a.export()
+		a.toggle(exportMenu)
 	case name == "c" && !m.Shift:
 		a.copied(board, (*editor.Editor).Copy)
 	case name == "x" && !m.Shift:
@@ -438,21 +445,6 @@ func (a *App) save() {
 		err = a.Chooser.Save(context.Background(), "drawing.xdraw", data)
 	}
 	a.fail(err)
-}
-
-func (a *App) export() {
-	a.menu.Set("")
-	data, err := a.editor.Save()
-	if err != nil {
-		a.fail(err)
-		return
-	}
-	svg, err := a.Exporter.SVG(context.Background(), data, port.ExportRequest{})
-	if err != nil {
-		a.fail(err)
-		return
-	}
-	a.fail(a.Chooser.Save(context.Background(), "drawing.svg", []byte(svg)))
 }
 
 func (a *App) cursorShape() s.CursorShape {

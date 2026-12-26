@@ -283,6 +283,7 @@ func (a *App) press(key string, m editor.Modifiers) func() {
 // The menus that can be open, one at a time.
 const (
 	mainMenu, extraMenu            = "main", "extra"
+	exportMenu, largeMenu          = "export", "large"
 	strokePicker, backgroundPicker = "stroke", "background"
 	startPicker, endPicker         = "arrowhead_start", "arrowhead_end"
 )
