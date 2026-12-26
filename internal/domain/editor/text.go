@@ -5,6 +5,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/vinaycharlie01/xdraw-go/internal/domain/color"
 	"github.com/vinaycharlie01/xdraw-go/internal/domain/element"
 	"github.com/vinaycharlie01/xdraw-go/internal/domain/font"
 	"github.com/vinaycharlie01/xdraw-go/internal/domain/geom"
@@ -16,6 +17,9 @@ const (
 	labelPadding = 5
 	// an arrow's label takes this much of its width, or this many font sizes
 	arrowLabel, arrowLabelSizes = 0.7, 11
+
+	// nearMiddle is how close to the middle of a shape a click labels it
+	nearMiddle = 30
 
 	stickySize, stickyLeast   = 250, 75
 	stickyPadding             = 16
@@ -52,7 +56,6 @@ func (e *Editor) newText(p geom.Point) *element.Element {
 	el.Roundness, el.AutoResize = nil, true
 	el.FontFamily, el.FontSize, el.LineHeight = e.style.Font, e.style.FontSize, e.style.Font.LineHeight()
 	el.TextAlign, el.VerticalAlign = e.style.Align, "top"
-	el.BackgroundColor = transparent
 	el.Height = el.FontSize * el.LineHeight
 	el.Y -= el.Height / 2
 	return el
@@ -78,10 +81,68 @@ func (e *Editor) Write(at geom.Point) {
 		e.writeIn(hit)
 		return
 	}
+	e.writeNew(p)
+}
+
+func (e *Editor) writeNew(p geom.Point) {
 	el := e.newText(p)
 	e.place(el)
 	e.selectOnly(nil)
 	e.writing = &writing{id: el.ID}
+}
+
+// clickText is a click with the text tool, but for one at the end of an arrow:
+// it edits the text there, labels the shape or arrow whose middle is close, but
+// not with Ctrl, or else writes a new text. It ports getTargetAt of
+// App.textTool.ts.
+func (e *Editor) clickText(p geom.Point, held Modifiers) {
+	m := e.byID()
+	if i := e.foremost(m, p, func(el *element.Element) bool { return !el.Locked }); i >= 0 && e.now.elements[i].Type == element.Text {
+		e.writeIn(e.now.elements[i])
+		return
+	}
+	if el := e.centeredAt(m, p); el != nil && !held.Ctrl && m.BoundText(el) == nil {
+		e.writeIn(el)
+		return
+	}
+	e.writeNew(p)
+}
+
+// centeredAt is what can have a label and has its middle close to a place: an
+// arrow, or the smallest shape. It ports getTextBindableContainerAtPosition.
+func (e *Editor) centeredAt(m element.Map, p geom.Point) *element.Element {
+	var found *element.Element
+	least := math.Inf(1)
+	for _, el := range slices.Backward(e.now.elements) {
+		arrow, b := el.Type == element.Arrow, m.Box(el)
+		if el.IsFrameLike() || clipped(m, el, p) || arrow && !e.hits(m, el, p) ||
+			!arrow && (p[0] <= b[0] || p[0] >= b[2] || p[1] <= b[1] || p[1] >= b[3]) {
+			continue
+		}
+		center, area := geom.Point{el.X + el.Width/2, el.Y + el.Height/2}, (b[2]-b[0])*(b[3]-b[1])
+		if arrow {
+			center, area = m.LabelPosition(el, &element.Element{}), 0
+		}
+		if holdsText(el) && !el.Locked && area < least && geom.Distance(p, center) < nearMiddle {
+			found, least = el, area
+		}
+		if arrow || hides(el) {
+			break
+		}
+	}
+	return found
+}
+
+// hides tells whether nothing below an element can be clicked through it.
+func hides(el *element.Element) bool {
+	switch el.Type {
+	case element.Image:
+		return true
+	case element.Rect, element.Diamond, element.Ellipse, element.StickyNote, element.Line, element.FreeDraw, element.Embeddable, element.Iframe:
+		return !color.IsTransparent(el.BackgroundColor)
+	default:
+		return false
+	}
 }
 
 func holdsText(el *element.Element) bool {
@@ -137,24 +198,50 @@ func (e *Editor) Type(s string) {
 		}
 		if !el.AutoResize {
 			el.Text = e.wrap(s, el, el.Width)
-			_, el.Height = e.measure(el.Text, el)
+			_, height := e.measure(el.Text, el)
+			grow(el, el.Width, height)
 			return
 		}
-		old := el.Width
-		el.Width, el.Height = e.measure(s, el)
-		switch el.TextAlign {
-		case "center":
-			el.X -= (el.Width - old) / 2
-		case "right":
-			el.X -= el.Width - old
-		}
+		width, height := e.measure(s, el)
+		grow(el, width, height)
 	})
+	if el.ContainerID == nil {
+		e.follow(map[string]bool{el.ID: true})
+	}
 	if el.ContainerID != nil {
 		if container := e.find(*el.ContainerID); container != nil && container.Type != element.StickyNote && container.Type != element.Arrow {
 			e.changeOne(container.ID, func(el *element.Element) { el.Height = e.writing.height })
 		}
 		e.relabel(*el.ContainerID)
 		e.follow(map[string]bool{*el.ContainerID: true})
+	}
+}
+
+// grow gives a text another size. The side that it is aligned to stays, also when
+// it is turned. It ports getAdjustedDimensions.
+func grow(el *element.Element, width, height float64) {
+	sin, cos := math.Sincos(float64(el.Angle))
+	dx, dy := (el.Width-width)/2, (el.Height-height)/2
+	el.Width, el.Height = width, height
+	switch el.TextAlign {
+	case "center":
+		el.X += dx
+	case "right":
+		el.X += dx * (1 + cos)
+		el.Y += dx * sin
+	default:
+		el.X += dx * (1 - cos)
+		el.Y -= dx * sin
+	}
+	switch el.VerticalAlign {
+	case "middle":
+		el.Y += dy
+	case "bottom":
+		el.X -= dy * sin
+		el.Y += dy * (1 + cos)
+	default:
+		el.X += dy * sin
+		el.Y += dy * (1 - cos)
 	}
 }
 

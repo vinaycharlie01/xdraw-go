@@ -40,6 +40,9 @@ func (a *App) paint(p *ui.Painter, r ui.Rect) {
 	})
 	a.attachment(p)
 	a.selection(p)
+	if at, ok := a.tipLit(); ok {
+		a.lights(p, at)
+	}
 	a.guides(p)
 	if b := e.Box(); b != nil {
 		from, to := v.Pixel(geom.Point{b[0], b[1]}), v.Pixel(geom.Point{b[2], b[3]})
@@ -309,9 +312,21 @@ func (a *App) glow(p *ui.Painter) {
 				return
 			}
 		}
-		q := a.editor.View().Pixel(at)
-		p.FillPath(new(ui.Path).Circle(float32(q[0]), float32(q[1]), editor.PointSize), knobGlow)
+		a.lights(p, at)
 	}
+}
+
+func (a *App) lights(p *ui.Painter, at geom.Point) {
+	q := a.editor.View().Pixel(at)
+	p.FillPath(new(ui.Path).Circle(float32(q[0]), float32(q[1]), editor.PointSize), knobGlow)
+}
+
+// tipLit is the end of an arrow under the pointer that a click writes at.
+func (a *App) tipLit() (geom.Point, bool) {
+	if !a.over {
+		return geom.Point{}, false
+	}
+	return a.editor.TipAt(a.at, a.mods)
 }
 
 // focuses shows where the selected arrow points at.

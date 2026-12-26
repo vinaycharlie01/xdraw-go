@@ -249,7 +249,11 @@ func (a *App) selectionHint(key, named func(string) string, ctrl, alt string) st
 	}
 	switch el := selected[0]; el.Type {
 	case element.Text:
-		return a.Texts.Text("hints.text_selected", "shortcut", key(named("enter")))
+		edit := a.Texts.Text("hints.text_selected", "shortcut", key(named("enter")))
+		if el.AutoResize {
+			return edit
+		}
+		return edit + ", " + a.Texts.Text("hints.toggleTextAutoResize", "shortcut", key(named(alt)+" + W"))
 	case element.Line:
 		return a.Texts.Text("hints.lineEditor_line_info", "shortcut", key(named("enter")))
 	case element.Arrow:

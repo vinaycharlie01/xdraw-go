@@ -49,10 +49,11 @@ func (e *Editor) Down(at geom.Point, m Modifiers, middle bool) {
 		case tool.Eraser:
 			e.gesture = e.erase(at, m)
 		case tool.Text:
-			e.gesture = gesture{move: func(geom.Point, Modifiers) {}, up: func(at geom.Point, _ Modifiers) {
-				e.gesture = gesture{}
-				e.Write(at)
-			}}
+			if t, ok := e.tipAt(p, m); ok {
+				e.gesture = e.labelling(t)
+				return
+			}
+			e.gesture = gesture{move: func(geom.Point, Modifiers) {}, up: func(geom.Point, Modifiers) { e.clickText(p, m) }}
 		default:
 		}
 	}

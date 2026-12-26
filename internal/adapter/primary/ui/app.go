@@ -72,7 +72,7 @@ type App struct {
 	marks   int        // of the eraser that were shown last
 	seen    int        // the revision that was shown last
 	busy    bool       // whether a gesture was going on then
-	lit     geom.Point // the point of a line that glows
+	lit     geom.Point // the point of a line that glows, or the end of an arrow
 	unsaved bool       // the drawing changed since it was kept
 	tip     tip
 
@@ -168,7 +168,11 @@ func (a *App) show() {
 	if !a.editor.Pressed() || a.editor.Panning() { // a drag keeps the cursor it began with
 		a.cursor.Set(a.cursorShape())
 	}
-	if lit, _ := a.editor.KnobAt(a.at); lit != a.lit {
+	lit, ok := a.editor.KnobAt(a.at)
+	if !ok {
+		lit, _ = a.tipLit()
+	}
+	if lit != a.lit {
 		a.lit = lit
 		a.canvas.Repaint()
 	}
@@ -223,6 +227,7 @@ func (a *App) View() {
 			OnHover(func(in bool) {
 				a.over = in
 				a.overlay.Repaint()
+				a.show()
 			}).
 			OnScroll(a.scroll).
 			OnPinch(a.pinch).
@@ -450,6 +455,9 @@ func (a *App) cursorShape() s.CursorShape {
 	case t == tool.Hand:
 		return s.CursorGrab
 	case t == tool.Text:
+		if _, ok := a.tipLit(); ok {
+			return s.CursorPointer
+		}
 		return s.CursorText
 	case t == tool.Eraser:
 		return s.CursorNone // a circle is drawn in its place

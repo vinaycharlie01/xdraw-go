@@ -174,7 +174,7 @@ func (w *window) label(t *testing.T, name string) string {
 
 // panel are the labels of the buttons of the panel, by their names in the cases.
 var panel = map[string]string{
-	"sharp-arrow": "Sharp arrow", "round-arrow": "Curved arrow", "elbow-arrow": "Elbow arrow", "strokeWidth-bold": "Extra bold",
+	"sharp-arrow": "Sharp arrow", "round-arrow": "Curved arrow", "elbow-arrow": "Elbow arrow", "strokeWidth-bold": "Extra bold", "fontSize-large": "Large",
 	"break-polygon": "Break polygon", "color-top-pick-#ffc9c9": "Background #ffc9c9", "color-top-pick-#b2f2bb": "Background #b2f2bb", "color-top-pick-transparent": "Background transparent",
 }
 

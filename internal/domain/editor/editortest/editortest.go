@@ -89,6 +89,9 @@ var seeded = map[string]float64{
 	"snap label of an arrow":               2,
 	"snap an arrow":                        1.1,
 	"snap an arrow unties":                 1,
+	// not by chance: the end of the arrow moves by 0.002, and the React app saves
+	// its label where that was before
+	"tip arrow with a label": 2e-3,
 }
 
 // Run runs a test for each case.

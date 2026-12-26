@@ -2,54 +2,9 @@
 
 Prompts for the pending tasks of this phase of the [roadmap](../ROADMAP.md). Copy one into an AI that works in this repository. How they are used, and what all have in common, is in the [README](README.md).
 
-- [1.8 Text at the end of an arrow](#18-text-at-the-end-of-an-arrow)
 - [1.9 Settings for attaching arrows](#19-settings-for-attaching-arrows)
 - [1.10 Drag the label of an arrow](#110-drag-the-label-of-an-arrow)
 - [1.11 Modifier keys act at once](#111-modifier-keys-act-at-once)
-
-## 1.8 Text at the end of an arrow
-
-```text
-You work on Xdraw, a whiteboard app that is ported from TypeScript to Go. You are in its repository.
-Do task 1.8 of ROADMAP.md, "Text at the end of an arrow", completely, and no other task.
-
-First read CLAUDE.md, backend/README.md and roadmap/README.md, and follow them. They say how to run the old app, record its behavior, and check your work. The old app decides: if this prompt and its source disagree, follow the source, and say so at the end.
-
-GOAL
-A person writes a text right at the tip of an arrow, and the arrow stays where it is.
-
-WHAT IT DOES
-- With the text tool or a double click near a free end of an arrow a text starts there, attached to that end. Which side of the text the arrow meets, and how it is aligned, follow from the direction of the last segment.
-- While the pointer is close enough, the end is marked.
-- The text grows away from the arrow while one types. The arrow never moves for it. An empty text goes away with its binding.
-
-OLD SOURCE, at commit bab6b59
-- frontend/packages/element/src/arrowEndpointText.ts
-- frontend/packages/xdraw/components/App.arrowText.ts
-- frontend/packages/xdraw/components/App.textTool.ts
-- frontend/packages/element/src/binding.ts
-
-OLD TESTS, for more cases
-- frontend/packages/xdraw/tests/arrowEndpointTextBinding.test.tsx
-
-WHERE IT GOES
-- The placement as pure functions in `backend/internal/domain/element/`, the interaction in `backend/internal/domain/editor/text.go`. Binding is in `backend/internal/domain/editor/attach.go`.
-
-WHAT TO TEST
-- a text at the start and at the end of an arrow in each of 8 directions
-- curved and elbow arrows
-- two lines of text
-- an empty text
-- an end that is attached already
-- moving the text afterwards
-
-DONE WHEN
-- The app does all of the above, and looks like the old app.
-- What can be recorded is in cases.json and passes on the editor and in the window. The rest has tables of tests.
-- `task check` passes, with no test removed, skipped or weakened.
-- ROADMAP.md and this prompt are updated in the same commit, as roadmap/README.md says.
-Then tell what you did, what you checked and how, and what is still different.
-```
 
 ## 1.9 Settings for attaching arrows
 

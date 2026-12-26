@@ -2,11 +2,11 @@
 
 What the desktop app in Go has of the web app it replaces, and what is still missing. The goal is the same features, look and behavior. The list was made from the source of the web app: its actions, tools, shortcuts, menus and dialogs.
 
-**79 features are pending.** They are done one by one, from top to bottom.
+**78 features are pending.** They are done one by one, from top to bottom.
 
 | Phase | Done | Pending |
 | --- | --- | --- |
-| [1. Arrows and lines](#1-arrows-and-lines) | 7 | 4 |
+| [1. Arrows and lines](#1-arrows-and-lines) | 8 | 3 |
 | [2. Selecting and arranging](#2-selecting-and-arranging) | 1 | 14 |
 | [3. Shapes, text and style](#3-shapes-text-and-style) | 1 | 19 |
 | [4. Look of the app](#4-look-of-the-app) | 1 | 17 |
@@ -14,7 +14,7 @@ What the desktop app in Go has of the web app it replaces, and what is still mis
 | [6. Library, charts and diagrams](#6-library-charts-and-diagrams) | 0 | 4 |
 | [7. Working together](#7-working-together) | 0 | 6 |
 | [8. AI and the web](#8-ai-and-the-web) | 0 | 4 |
-| **Total** | **10** | **79** |
+| **Total** | **11** | **78** |
 
 S, M and L are the sizes of the work: small, medium, large. The names after it are where the feature is in the old source, under `frontend/packages` or `frontend/xdraw-app` of commit `bab6b59`.
 
@@ -42,7 +42,7 @@ First, as most drawings use them.
 - [x] **1.5** Arrowheads to choose for both ends, 14 kinds and none · S · `changeArrowhead`
 - [x] **1.6** Edit the points of a line one by one: add, delete, select several (Ctrl+Enter) · M · `toggleLinearEditor`
 - [x] **1.7** Close a line into a polygon, and open it · S · `togglePolygon`
-- [ ] [**1.8**](roadmap/1-arrows-and-lines.md#18-text-at-the-end-of-an-arrow) Text at the end of an arrow · M · `element/arrowEndpointText.ts`
+- [x] **1.8** Text at the end of an arrow, with the text tool · M · `element/arrowEndpointText.ts`
 - [ ] [**1.9**](roadmap/1-arrows-and-lines.md#19-settings-for-attaching-arrows) Settings: attach arrows, snap to the middle of sides · S · `arrowBinding`, `midpointSnapping`
 - [ ] [**1.10**](roadmap/1-arrows-and-lines.md#110-drag-the-label-of-an-arrow) Drag the label of an arrow along it · S · `isBoundTextGrabbable`
 - [ ] [**1.11**](roadmap/1-arrows-and-lines.md#111-modifier-keys-act-at-once) Shift, Alt and Ctrl act on the point being dragged as soon as they are pressed, not only once the pointer moves · S · `maybeHandleArrowPointlikeDrag`
@@ -152,7 +152,7 @@ The server part of AI exists.
 
 ## Done
 
-943 of 954 recorded cases give the same result as in the old app. They cover the features below and those ticked above, not the pending ones. The other 11 are under [Different on purpose](#different-on-purpose).
+1004 of 1015 recorded cases give the same result as in the old app. They cover the features below and those ticked above, not the pending ones. The other 11 are under [Different on purpose](#different-on-purpose).
 
 **Tools**
 

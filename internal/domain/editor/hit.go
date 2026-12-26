@@ -174,12 +174,24 @@ func within(m element.Map, el *element.Element, p geom.Point, margin float64) bo
 	return b[0]-margin <= p[0] && p[0] <= b[2]+margin && b[1]-margin <= p[1] && p[1] <= b[3]+margin
 }
 
+// clipped tells whether the frame of an element cuts it off at a place.
+func clipped(m element.Map, el *element.Element, p geom.Point) bool {
+	if el.FrameID == nil {
+		return false
+	}
+	frame := m[*el.FrameID]
+	return frame != nil && m.IsFrameClippable(el) && !within(m, frame, p, 0)
+}
+
 func (e *Editor) hits(m element.Map, el *element.Element, p geom.Point) bool {
-	margin := e.threshold(el)
-	if el.FrameID != nil {
-		if frame := m[*el.FrameID]; frame != nil && m.IsFrameClippable(el) && !within(m, frame, p, 0) {
-			return false
-		}
+	return e.hitsWithin(m, el, p, 1)
+}
+
+// hitsWithin is hits with a share of the usual distance.
+func (e *Editor) hitsWithin(m element.Map, el *element.Element, p geom.Point, share float64) bool {
+	margin := e.threshold(el) * share
+	if clipped(m, el, p) {
+		return false
 	}
 	extra := 0.0
 	if el.Type == element.FreeDraw {
@@ -192,7 +204,7 @@ func (e *Editor) hits(m element.Map, el *element.Element, p geom.Point) bool {
 		}
 	}
 	label := m.BoundText(el)
-	return label != nil && e.hits(m, label, p)
+	return label != nil && e.hitsWithin(m, label, p, share)
 }
 
 // top returns the topmost element at a place, or nil. A label stands for what

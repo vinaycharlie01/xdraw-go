@@ -43,6 +43,11 @@ var buttons = map[string]func(e *editor.Editor){
 	"color-top-pick-#ffc9c9":     fill("#ffc9c9"),
 	"color-top-pick-#b2f2bb":     fill("#b2f2bb"),
 	"color-top-pick-transparent": fill("transparent"),
+	"fontSize-large": func(e *editor.Editor) {
+		next := e.Style()
+		next.FontSize = 28
+		e.Restyle(next)
+	},
 	"strokeWidth-bold": func(e *editor.Editor) {
 		next := e.Style()
 		next.Width = 4
