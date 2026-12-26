@@ -1,0 +1,31 @@
+name: Security
+
+# Trivy looks for dependencies with known vulnerabilities, for unsafe settings
+# in the Dockerfile, and for secrets that were committed. docker.yml does the
+# same for the image. Each Monday as well, as new vulnerabilities become known
+# without a change here.
+on:
+  push:
+    branches: [main]
+  pull_request:
+  schedule:
+    - cron: "17 5 * * 1"
+
+permissions:
+  contents: read
+
+jobs:
+  trivy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      # by its commit, as a tag can be moved to other code
+      - uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          version: v0.77.0
+          scan-type: fs
+          scanners: vuln,misconfig,secret
+          severity: HIGH,CRITICAL
+          ignore-unfixed: true
+          exit-code: 1

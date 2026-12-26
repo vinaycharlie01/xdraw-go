@@ -20,4 +20,5 @@ COPY --from=server /out/xdraw-server /
 COPY --from=server --chown=nonroot:nonroot /out/data /data
 VOLUME /data
 EXPOSE 3002
+USER nonroot
 ENTRYPOINT ["/xdraw-server", "-addr", ":3002", "-data", "/data"]
