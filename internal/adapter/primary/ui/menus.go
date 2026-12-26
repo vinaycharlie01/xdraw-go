@@ -92,7 +92,7 @@ func (a *App) mainMenu() {
 		ctrl, alt = "Cmd+", "Option+"
 	}
 	ui.Show(func() bool { return a.menu.Get() == mainMenu }, func() {
-		const lines = 5
+		const lines = 7
 		const below = 8 + lines*itemStep + 8
 		const background = below + 4 + themeRow
 		ui.Box().Style(islandLook, s.Left(16), s.Top(menuTop), s.Width(menuWidth), s.Height(background+70)).Children(func() {
@@ -103,6 +103,8 @@ func (a *App) mainMenu() {
 				item{"clear", say("buttons.clearReset"), "", a.act((*editor.Editor).Clear), nil},
 				// it stays open, as in the React app
 				item{"", say("buttons.objectsSnapMode"), alt + "S", func() { a.do((*editor.Editor).ToggleSnapping) }, a.editor.Snapping},
+				item{"", say("labels.arrowBinding"), "", func() { a.do((*editor.Editor).ToggleBinding) }, a.editor.Binding},
+				item{"", say("labels.midpointSnapping"), "", func() { a.do((*editor.Editor).ToggleMidpoints) }, a.editor.Midpoints},
 			)
 			ui.Box().Style(at(8, below-6, menuWidth-16, 1), s.Background(hoverFill))
 			a.themes(below+2, "Shift+"+alt+"D")

@@ -55,7 +55,7 @@ type Outcome struct {
 
 // Step is something a person does.
 type Step struct {
-	Verb   string // click, choose, key, type, hold, release, tap, double, move, drag, press, drop or wheel
+	Verb   string // click, choose, key, type, hold, release, tap, double, move, drag, press, drop, let or wheel
 	What   string // the tool, button, key or text
 	Points []geom.Point
 	Held   editor.Modifiers
@@ -64,17 +64,27 @@ type Step struct {
 // Different says why the port does something else than the React app in a case.
 // Those are left out, and listed here so that nobody takes them for done.
 var Different = map[string]string{
-	"bind label the arrow":                    "the React app saves where the label was before the shape moved, and puts it on the arrow when it draws; the port saves where it is",
-	"elbow labelled follows":                  "the same as for the label of any other arrow",
-	"elbow end dragged to top":                "the React app doesn't bind the end when the very last move of the pointer changed how many corners the arrow has; the port always binds it where it was dropped",
-	"zoom in to the end":                      "the React app loses a turn of the wheel right after it zoomed; the port doesn't",
-	"points labelled drag the end":            "the same as for the label of any other arrow",
-	"points bound click the arrow":            "the React app lets go of the end of a bound arrow when its line is clicked while its points are edited; the port only picks no point",
-	"points undo deleting all":                "the React app needs a second Ctrl + Z to bring back a line all points of which were deleted, and doesn't select it; the port does it with one",
-	"points undo dragging the line":           "the React app can't undo anything anymore after a line was dragged while its points are edited; the port undoes the drag",
-	"points alt move then escape":             "the React app keeps the point that follows the pointer with Alt when Escape is pressed; the port drops it, as it does without Alt",
-	"polygon fill a line whose ends are near": "the React app keeps the size that the line had before its last point joined the first; the port saves the size of its points",
-	"points alt and shift click":              "the React app locks the angle of a new point from the last point but one until the pointer moves again; the port always does from the last",
+	"bind label the arrow":                        "the React app saves where the label was before the shape moved, and puts it on the arrow when it draws; the port saves where it is",
+	"elbow labelled follows":                      "the same as for the label of any other arrow",
+	"elbow end dragged to top":                    "the React app doesn't bind the end when the very last move of the pointer changed how many corners the arrow has; the port always binds it where it was dropped",
+	"zoom in to the end":                          "the React app loses a turn of the wheel right after it zoomed; the port doesn't",
+	"points labelled drag the end":                "the same as for the label of any other arrow",
+	"points bound click the arrow":                "the React app lets go of the end of a bound arrow when its line is clicked while its points are edited; the port only picks no point",
+	"points undo deleting all":                    "the React app needs a second Ctrl + Z to bring back a line all points of which were deleted, and doesn't select it; the port does it with one",
+	"points undo dragging the line":               "the React app can't undo anything anymore after a line was dragged while its points are edited; the port undoes the drag",
+	"points alt move then escape":                 "the React app keeps the point that follows the pointer with Alt when Escape is pressed; the port drops it, as it does without Alt",
+	"polygon fill a line whose ends are near":     "the React app keeps the size that the line had before its last point joined the first; the port saves the size of its points",
+	"label along then move the shape":             "the same as for the label of any other arrow",
+	"label along then an end":                     "the same as for the label of any other arrow",
+	"label along with alt":                        "the same as for the label of any other arrow",
+	"label along of an arrow that isn't selected": "the same as for the label of any other arrow",
+	"label along by the knob":                     "the same as for the label of any other arrow",
+	"label along under a shape":                   "the same as for the label of any other arrow",
+	"label along among several":                   "the same as for the label of any other arrow",
+	"label along then sharp resize":               "the same as for the label of any other arrow",
+	"unbinding click by click with ctrl":          "the React app doesn't select a new arrow when Ctrl is held at the click that ends it; the port does, as it does without",
+	"label click in points":                       "the React app is left with knobs on an arrow that isn't selected, and saves nothing; the port goes on editing the points",
+	"points alt and shift click":                  "the React app locks the angle of a new point from the last point but one until the pointer moves again; the port always does from the last",
 }
 
 // seeded are cases that turn or resize a curved line, or snap to one. Its box is that of the
@@ -91,7 +101,8 @@ var seeded = map[string]float64{
 	"snap an arrow unties":                 1,
 	// not by chance: the end of the arrow moves by 0.002, and the React app saves
 	// its label where that was before
-	"tip arrow with a label": 2e-3,
+	"tip arrow with a label":  2e-3,
+	"label along then a type": 2e-3, // the same
 }
 
 // Run runs a test for each case.
@@ -147,6 +158,30 @@ func Parse(step string) (Step, error) {
 		}
 	}
 	return s, nil
+}
+
+// Keep changes the modifiers that stay held from step to step, if that is what
+// the step does.
+func (s Step) Keep(kept *editor.Modifiers) bool {
+	if s.Verb != "hold" && s.Verb != "release" {
+		return false
+	}
+	switch down := s.Verb == "hold"; s.What {
+	case "shift":
+		kept.Shift = down
+	case "ctrl":
+		kept.Ctrl = down
+	case "alt":
+		kept.Alt = down
+	default:
+		return false
+	}
+	return true
+}
+
+// With are the modifiers held in a step, with those that stay held.
+func (s Step) With(kept editor.Modifiers) editor.Modifiers {
+	return editor.Modifiers{Shift: s.Held.Shift || kept.Shift, Alt: s.Held.Alt || kept.Alt, Ctrl: s.Held.Ctrl || kept.Ctrl}
 }
 
 // Head reads which end of an arrow a step chooses a head for, and the head,

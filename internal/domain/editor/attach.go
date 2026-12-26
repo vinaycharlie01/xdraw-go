@@ -30,6 +30,28 @@ const (
 	unties = 10
 )
 
+// Binding tells whether arrows are attached to what they end at.
+func (e *Editor) Binding() bool { return e.binding }
+
+// ToggleBinding turns attaching arrows on or off. Those that are stay so.
+func (e *Editor) ToggleBinding() {
+	e.binding = !e.binding
+	e.revision++
+}
+
+// Midpoints tells whether arrows snap to the middles of sides.
+func (e *Editor) Midpoints() bool { return e.midpoints }
+
+// ToggleMidpoints turns snapping to the middles of sides on or off.
+func (e *Editor) ToggleMidpoints() {
+	e.midpoints = !e.midpoints
+	e.revision++
+}
+
+// attaches tells whether arrows are attached now: Ctrl does the opposite of the
+// setting.
+func (e *Editor) attaches(m Modifiers) bool { return e.binding != m.Ctrl }
+
 func (e *Editor) attachReach() float64 {
 	return geom.Clamp(attachFrom/(math.Min(e.view.Zoom, 1)*1.5), attachFrom, attachFrom*2)
 }
@@ -45,7 +67,7 @@ type Attachment struct {
 
 // Attachment returns what the end of an arrow would be attached to now, or nil.
 func (e *Editor) Attachment() *Attachment {
-	if e.near == nil || e.find(e.near.To.ID) == nil {
+	if e.near == nil || !e.attaches(e.held) || e.find(e.near.To.ID) == nil {
 		return nil
 	}
 	return e.near
@@ -100,7 +122,7 @@ func (e *Editor) suggest(to *element.Element, pointer geom.Point, snaps bool) {
 func (e *Editor) hover(p geom.Point) {
 	m := e.byID()
 	if hit := e.attachableAt(m, p); hit != nil && !m.Surrounds(hit, p) {
-		e.suggest(hit, p, true)
+		e.suggest(hit, p, e.midpoints)
 	} else if e.near != nil {
 		e.suggest(nil, p, false)
 	}
@@ -342,9 +364,19 @@ type pull struct {
 }
 
 // keys are the modifiers that matter for an end being dragged.
-type keys struct{ locked, inside, free bool }
+type keys struct {
+	locked, inside bool
+	free           bool // it isn't attached to anything
+	anywhere       bool // it doesn't snap to the middles of sides
+}
 
-func keysOf(m Modifiers) keys { return keys{locked: m.Shift, inside: m.Alt, free: m.Ctrl} }
+func (e *Editor) keysOf(m Modifiers) keys {
+	return keys{locked: m.Shift, inside: m.Alt, free: !e.attaches(m), anywhere: !e.midpoints}
+}
+
+// snaps tells whether the end that is dragged snaps to the middles of sides. The
+// other one does so with a locked angle too.
+func (k keys) snaps() bool { return !k.locked && !k.anywhere }
 
 // holds decides what the ends of an arrow are bound to with an end at a place.
 // It ports getBindingStrategyForDraggingBindingElementEndpoints_simple.
@@ -382,7 +414,7 @@ func (e *Editor) holds(m element.Map, arrow *element.Element, n end, at, pointer
 		out[n] = hold{true, hit, inside, at}
 		if !m.Surrounds(hit, seen) {
 			out[n].mode = orbit
-			if p, ok := e.project(m, arrow, at, hit, n, !k.locked); ok {
+			if p, ok := e.project(m, arrow, at, hit, n, k.snaps()); ok {
 				out[n].focus = p
 			}
 		}
@@ -401,7 +433,7 @@ func (e *Editor) holds(m element.Map, arrow *element.Element, n end, at, pointer
 	case d.fallback != nil && !m.Reaches(shape, focus, 0) && !m.Reaches(shape, at, e.attachReach()):
 		out[n.other()] = hold{true, shape, orbit, *d.fallback}
 	case k.locked:
-		if p, ok := e.project(m, arrow, tip, shape, n.other(), true); ok {
+		if p, ok := e.project(m, arrow, tip, shape, n.other(), !k.anywhere); ok {
 			tip = p
 		}
 		out[n.other()] = hold{true, shape, orbit, tip}
@@ -514,11 +546,11 @@ func (e *Editor) pullEnd(id string, n end, at, pointer geom.Point, k keys, d *pu
 	if holds[n].to != nil {
 		e.raise(id, holds[n].to)
 	}
-	e.suggest(holds[n].to, pointer, !k.locked)
+	e.suggest(holds[n].to, pointer, k.snaps())
 	m = e.byID()
 	arrow := m[id]
 	if other, _ := n.other().bound(m, arrow); d.fallback == nil && other != nil && other != holds[n].to {
-		if p, ok := e.project(m, arrow, geom.Point{arrow.X, arrow.Y}, other, startEnd, !k.locked); ok {
+		if p, ok := e.project(m, arrow, geom.Point{arrow.X, arrow.Y}, other, startEnd, k.snaps()); ok {
 			d.fallback = &p
 		}
 	}
@@ -699,7 +731,7 @@ func (e *Editor) Focuses() (focuses, tips []geom.Point) {
 // isFocusPointVisible.
 func (e *Editor) focused() []end {
 	selected := e.Selection()
-	if len(selected) != 1 || selected[0].Type != element.Arrow || selected[0].Elbowed || selected[0].Locked || len(selected[0].Points) != 2 {
+	if !e.attaches(e.held) || len(selected) != 1 || selected[0].Type != element.Arrow || selected[0].Elbowed || selected[0].Locked || len(selected[0].Points) != 2 {
 		return nil
 	}
 	m, arrow := e.byID(), selected[0]
@@ -730,8 +762,9 @@ func (e *Editor) focusing(from geom.Point) (gesture, bool) {
 		id := e.Selection()[0].ID
 		other := *n.other().binding(e.Selection()[0])
 		return gesture{
+			heeds: true,
 			move: func(at geom.Point, m Modifiers) {
-				e.focus(id, n, e.view.Scene(at).Translate(off.Scale(-1)), keysOf(m), other)
+				e.focus(id, n, e.view.Scene(at).Translate(off.Scale(-1)), e.keysOf(m), other)
 			},
 			up: func(geom.Point, Modifiers) { e.capture() },
 		}, true
@@ -777,7 +810,7 @@ func (e *Editor) focus(id string, n end, p geom.Point, k keys, wasOther *element
 	if at, ok := tipOf(m, &now, n, true); ok {
 		points[n.index(&arrow)] = at
 	}
-	if *theirs != nil && (*theirs).Mode == orbit {
+	if *theirs != nil && (*theirs).Mode == orbit && !k.free {
 		// it still sees the binding the other end had
 		b := *theirs
 		if same {

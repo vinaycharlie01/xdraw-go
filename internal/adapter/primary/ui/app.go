@@ -12,6 +12,7 @@ import (
 	"path/filepath"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
@@ -165,7 +166,7 @@ func (a *App) do(change func(e *editor.Editor)) {
 }
 
 func (a *App) show() {
-	if !a.editor.Pressed() || a.editor.Panning() { // a drag keeps the cursor it began with
+	if !a.editor.Pressed() || a.editor.Panning() || a.editor.Sliding() { // another drag keeps the cursor it began with
 		a.cursor.Set(a.cursorShape())
 	}
 	lit, ok := a.editor.KnobAt(a.at)
@@ -252,6 +253,7 @@ func (a *App) View() {
 		a.tooltip()
 		a.eraser()
 	})
+	ui.Watch(a.held, func(now, _ editor.Modifiers) { a.hold(now) })
 	size := a.canvas.Size()
 	ui.Effect(func() {
 		if now := size.Get(); now.Width > 0 && now.Height > 0 {
@@ -275,6 +277,12 @@ func (a *App) move(at geom.Point, m editor.Modifiers) {
 	a.at, a.mods = at, m
 	a.tip.at.Set(at)
 	a.do(func(e *editor.Editor) { e.Move(at, m) })
+}
+
+// hold tells the editor that a modifier was pressed or let go of.
+func (a *App) hold(m editor.Modifiers) {
+	a.mods = m
+	a.do(func(e *editor.Editor) { e.Hold(m) })
 }
 
 const (
@@ -450,7 +458,7 @@ func (a *App) export() {
 func (a *App) cursorShape() s.CursorShape {
 	e := a.editor
 	switch t := e.Tools().Active.Type; {
-	case e.Panning():
+	case e.Panning(), e.Sliding():
 		return s.CursorGrabbing
 	case t == tool.Hand:
 		return s.CursorGrab
@@ -478,6 +486,9 @@ func (a *App) cursorShape() s.CursorShape {
 		return s.CursorResizeNWSE
 	case "ne", "sw":
 		return s.CursorResizeNESW
+	}
+	if e.Slides(a.at) {
+		return s.CursorGrab
 	}
 	if e.MovesAt(a.at) {
 		return s.CursorMove
@@ -527,6 +538,9 @@ func (a *App) typing() {
 			s.CaretColor(func() s.Color { return paint(color.Themed(now.StrokeColor, a.dark()), 1) }),
 			s.TextAlign(alignment(now.TextAlign)),
 		)
+		if a.editor.Rewriting() {
+			field.SetTextSelection(0, utf8.RuneCountInString(now.OriginalText))
+		}
 		field.OnChange(func() { a.do(func(e *editor.Editor) { e.Type(draft.Peek()) }) })
 		field.OnTextKey(func(k ui.TextKey) bool {
 			if k.Key != ui.KeyEscape && (k.Key != ui.KeyEnter || k.Mods&ui.Cmd == 0) {

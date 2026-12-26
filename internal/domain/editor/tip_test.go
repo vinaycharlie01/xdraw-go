@@ -41,9 +41,9 @@ func TestTipAt(t *testing.T) {
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			e := newEditor(m)
-			var at geom.Point
+			var h hand
 			for _, step := range tt.steps {
-				play(t, e, step, &at)
+				play(t, e, step, &h)
 			}
 			got, ok := e.TipAt(tt.at, tt.held)
 			if ok != (tt.want != nil) || ok && !got.Equal(*tt.want, 0.01) {
@@ -60,10 +60,10 @@ func TestTipStays(t *testing.T) {
 	for _, to := range []string{"600,300", "550,450", "400,500", "250,450", "200,300", "250,150", "400,100", "550,150", "600,380", "480,500"} {
 		t.Run(to, func(t *testing.T) {
 			e := newEditor(m)
-			var at geom.Point
+			var h hand
 			do := func(steps ...string) {
 				for _, step := range steps {
-					play(t, e, step, &at)
+					play(t, e, step, &h)
 				}
 			}
 			tip := func() geom.Point {
@@ -100,9 +100,9 @@ func TestTipStays(t *testing.T) {
 // TestTipFollows wants an arrow to go up to its text in another font.
 func TestTipFollows(t *testing.T) {
 	e := newEditor(measurer(t))
-	var at geom.Point
+	var h hand
 	for _, step := range []string{"key a", "drag 400,300 500,250 600,200", "key t", "tap 600,200", `type one\ntwo`, "key Escape"} {
-		play(t, e, step, &at)
+		play(t, e, step, &h)
 	}
 	next := e.Style()
 	next.Font, next.FontSize = font.ComicShanns, 36
@@ -133,11 +133,11 @@ func TestClickText(t *testing.T) {
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			e := newEditor(m)
-			var at geom.Point
+			var h hand
 			for _, step := range tt.steps {
-				play(t, e, step, &at)
+				play(t, e, step, &h)
 			}
-			play(t, e, "type A", &at)
+			play(t, e, "type A", &h)
 			text := e.Writing()
 			if text == nil {
 				t.Fatal("nothing is written")

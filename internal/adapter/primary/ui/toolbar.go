@@ -199,6 +199,13 @@ func (a *App) hint() string {
 	if a.Mac {
 		alt, ctrl = "option", "cmd"
 	}
+	if el := a.editor.Writing(); el != nil {
+		done := a.Texts.Text("hints.text_editing", "shortcut_1", key(named("escape")), "shortcut_2", key(named(ctrl)+" + "+named("enter")))
+		if el.ContainerID != nil {
+			return done
+		}
+		return done + ", " + a.Texts.Text("hints.toggleTextAutoResize", "shortcut", key(named(alt)+" + W"))
+	}
 	if a.editor.Bending() {
 		return a.Texts.Text("hints.arrowBindModifiers", "shortcut_1", key(named(ctrl)), "shortcut_2", key(named(alt)))
 	}
@@ -232,9 +239,6 @@ func (a *App) hint() string {
 
 func (a *App) selectionHint(key, named func(string) string, ctrl, alt string) string {
 	selected := a.editor.Selection()
-	if a.editor.Writing() != nil {
-		return ""
-	}
 	if len(selected) == 0 {
 		return a.Texts.Text("hints.canvasPanning", "shortcut_1", key(named("mmb")), "shortcut_2", key(named("spacebar")))
 	}

@@ -40,6 +40,8 @@ var buttons = map[string]func(e *editor.Editor){
 	"round-arrow":                func(e *editor.Editor) { e.SetArrowType(editor.Round) },
 	"elbow-arrow":                func(e *editor.Editor) { e.SetArrowType(editor.Elbow) },
 	"break-polygon":              (*editor.Editor).BreakPolygon,
+	"arrowBinding":               (*editor.Editor).ToggleBinding,
+	"midpointSnapping":           (*editor.Editor).ToggleMidpoints,
 	"color-top-pick-#ffc9c9":     fill("#ffc9c9"),
 	"color-top-pick-#b2f2bb":     fill("#b2f2bb"),
 	"color-top-pick-transparent": fill("transparent"),
@@ -63,16 +65,34 @@ func fill(background string) func(*editor.Editor) {
 	}
 }
 
+// hand is where the pointer is, and which modifiers stay held.
+type hand struct {
+	at   geom.Point
+	kept editor.Modifiers
+}
+
 // play does what a window would for a step.
-func play(t *testing.T, e *editor.Editor, step string, at *geom.Point) {
+func play(t *testing.T, e *editor.Editor, step string, h *hand) {
 	t.Helper()
 	s, err := editortest.Parse(step)
 	if err != nil {
 		t.Fatal(err)
 	}
+	if s.Keep(&h.kept) {
+		e.Hold(h.kept)
+		return
+	}
+	s.Held = s.With(h.kept)
+	if len(s.Points) > 0 { // the modifiers are pressed before the mouse does anything
+		e.Hold(s.Held)
+		defer func() { e.Hold(h.kept) }()
+	}
 	move := func(points []geom.Point) {
 		for _, p := range points {
-			*at = p
+			if p == h.at && len(points) == 1 {
+				continue // a pointer that is there already doesn't move
+			}
+			h.at = p
 			e.Move(p, s.Held)
 		}
 	}
@@ -83,7 +103,7 @@ func play(t *testing.T, e *editor.Editor, step string, at *geom.Point) {
 	}
 	drag := func(points []geom.Point) {
 		press(points)
-		e.Up(*at, s.Held)
+		e.Up(h.at, s.Held)
 	}
 	switch s.Verb {
 	case "click":
@@ -120,7 +140,9 @@ func play(t *testing.T, e *editor.Editor, step string, at *geom.Point) {
 		press(s.Points)
 	case "drop":
 		move(s.Points)
-		e.Up(*at, s.Held)
+		e.Up(h.at, s.Held)
+	case "let":
+		e.Up(h.at, s.Held)
 	case "double":
 		drag(s.Points)
 		drag(s.Points)
@@ -138,9 +160,9 @@ func play(t *testing.T, e *editor.Editor, step string, at *geom.Point) {
 func TestCases(t *testing.T) {
 	m := measurer(t)
 	editortest.Run(t, func(t *testing.T, c editortest.Case) {
-		e, at := newEditor(m), geom.Point{}
+		e, h := newEditor(m), hand{}
 		for _, step := range c.Steps {
-			play(t, e, step, &at)
+			play(t, e, step, &h)
 		}
 		e.Move(editortest.End, editor.Modifiers{})
 		editortest.Check(t, e, c.Want)

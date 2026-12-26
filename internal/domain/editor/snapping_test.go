@@ -5,7 +5,6 @@ import (
 	"testing"
 
 	"github.com/vinaycharlie01/xdraw-go/internal/domain/editor"
-	"github.com/vinaycharlie01/xdraw-go/internal/domain/geom"
 )
 
 // TestGuides wants lines while something snaps, and none afterwards. Where
@@ -34,9 +33,9 @@ func TestGuides(t *testing.T) {
 		{"crosshair, then a drag elsewhere", []string{"key r", "move 404,450", "press 500,450 520,470"}, 0},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
-			e, at := newEditor(m), geom.Point{}
+			e, h := newEditor(m), hand{}
 			for _, step := range append(two[:len(two):len(two)], tt.steps...) {
-				play(t, e, step, &at)
+				play(t, e, step, &h)
 			}
 			if got := e.Guides(); len(got) != tt.want {
 				t.Errorf("%d lines %v, want %d", len(got), got, tt.want)
@@ -45,43 +44,57 @@ func TestGuides(t *testing.T) {
 	}
 }
 
-// TestSnappingStays wants the setting to be kept with the drawing on this
+// TestSettingsStay wants the settings to be kept with the drawing on this
 // computer, but not to be in files.
-func TestSnappingStays(t *testing.T) {
+func TestSettingsStay(t *testing.T) {
 	m := measurer(t)
-	for _, tt := range []struct {
-		name string
-		on   bool // when it is written
-		was  bool // of the editor that reads it
-		data func(e *editor.Editor) ([]byte, error)
-		want bool
+	for name, setting := range map[string]struct {
+		get    func(e *editor.Editor) bool
+		toggle func(e *editor.Editor)
 	}{
-		{"kept on", true, false, (*editor.Editor).Keep, true},
-		{"kept off", false, true, (*editor.Editor).Keep, false},
-		{"a file leaves it off", true, false, (*editor.Editor).Save, false},
-		{"a file leaves it on", false, true, (*editor.Editor).Save, true},
+		"snapping":  {(*editor.Editor).Snapping, (*editor.Editor).ToggleSnapping},
+		"binding":   {(*editor.Editor).Binding, (*editor.Editor).ToggleBinding},
+		"midpoints": {(*editor.Editor).Midpoints, (*editor.Editor).ToggleMidpoints},
 	} {
-		t.Run(tt.name, func(t *testing.T) {
-			from, to := newEditor(m), newEditor(m)
-			if tt.on {
-				from.Press("s", editor.Modifiers{Alt: true})
-			}
-			if tt.was {
-				to.Press("s", editor.Modifiers{Alt: true})
-			}
-			data, err := tt.data(from)
-			if err != nil {
-				t.Fatal(err)
-			}
-			if err := to.Load(data); err != nil {
-				t.Fatal(err)
-			}
-			if to.Snapping() != tt.want {
-				t.Errorf("snapping is %t, want %t", to.Snapping(), tt.want)
-			}
-			if data, err = to.Save(); err != nil || bytes.Contains(data, []byte("Snap")) {
-				t.Errorf("the setting is in a file (%v): %s", err, data)
-			}
-		})
+		for _, tt := range []struct {
+			name string
+			on   bool // when it is written
+			was  bool // of the editor that reads it
+			data func(e *editor.Editor) ([]byte, error)
+			want bool
+		}{
+			{"kept on", true, false, (*editor.Editor).Keep, true},
+			{"kept off", false, true, (*editor.Editor).Keep, false},
+			{"a file leaves it off", true, false, (*editor.Editor).Save, false},
+			{"a file leaves it on", false, true, (*editor.Editor).Save, true},
+		} {
+			t.Run(name+" "+tt.name, func(t *testing.T) {
+				from, to := newEditor(m), newEditor(m)
+				for e, on := range map[*editor.Editor]bool{from: tt.on, to: tt.was} {
+					if setting.get(e) != on {
+						setting.toggle(e)
+					}
+				}
+				data, err := tt.data(from)
+				if err != nil {
+					t.Fatal(err)
+				}
+				if err := to.Load(data); err != nil {
+					t.Fatal(err)
+				}
+				if got := setting.get(to); got != tt.want {
+					t.Errorf("it is %t, want %t", got, tt.want)
+				}
+				data, err = to.Save()
+				if err != nil {
+					t.Fatal(err)
+				}
+				for _, word := range []string{"Snap", "bindingPreference"} {
+					if bytes.Contains(data, []byte(word)) {
+						t.Errorf("%s is in a file: %s", word, data)
+					}
+				}
+			})
+		}
 	}
 }

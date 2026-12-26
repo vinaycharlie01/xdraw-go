@@ -2,11 +2,11 @@
 
 What the desktop app in Go has of the web app it replaces, and what is still missing. The goal is the same features, look and behavior. The list was made from the source of the web app: its actions, tools, shortcuts, menus and dialogs.
 
-**78 features are pending.** They are done one by one, from top to bottom.
+**75 features are pending.** They are done one by one, from top to bottom.
 
 | Phase | Done | Pending |
 | --- | --- | --- |
-| [1. Arrows and lines](#1-arrows-and-lines) | 8 | 3 |
+| [1. Arrows and lines](#1-arrows-and-lines) | 11 | 0 |
 | [2. Selecting and arranging](#2-selecting-and-arranging) | 1 | 14 |
 | [3. Shapes, text and style](#3-shapes-text-and-style) | 1 | 19 |
 | [4. Look of the app](#4-look-of-the-app) | 1 | 17 |
@@ -14,7 +14,7 @@ What the desktop app in Go has of the web app it replaces, and what is still mis
 | [6. Library, charts and diagrams](#6-library-charts-and-diagrams) | 0 | 4 |
 | [7. Working together](#7-working-together) | 0 | 6 |
 | [8. AI and the web](#8-ai-and-the-web) | 0 | 4 |
-| **Total** | **11** | **78** |
+| **Total** | **14** | **75** |
 
 S, M and L are the sizes of the work: small, medium, large. The names after it are where the feature is in the old source, under `frontend/packages` or `frontend/xdraw-app` of commit `bab6b59`.
 
@@ -45,9 +45,9 @@ First, as most drawings use them.
 - [x] **1.6** Edit the points of a line one by one: add, delete, select several (Ctrl+Enter) · M · `toggleLinearEditor`
 - [x] **1.7** Close a line into a polygon, and open it · S · `togglePolygon`
 - [x] **1.8** Text at the end of an arrow, with the text tool · M · `element/arrowEndpointText.ts`
-- [ ] [**1.9**](roadmap/1-arrows-and-lines.md#19-settings-for-attaching-arrows) Settings: attach arrows, snap to the middle of sides · S · `arrowBinding`, `midpointSnapping`
-- [ ] [**1.10**](roadmap/1-arrows-and-lines.md#110-drag-the-label-of-an-arrow) Drag the label of an arrow along it · S · `isBoundTextGrabbable`
-- [ ] [**1.11**](roadmap/1-arrows-and-lines.md#111-modifier-keys-act-at-once) Shift, Alt and Ctrl act on the point being dragged as soon as they are pressed, not only once the pointer moves · S · `maybeHandleArrowPointlikeDrag`
+- [x] **1.9** Settings: attach arrows, snap to the middle of sides · S · `arrowBinding`, `midpointSnapping`
+- [x] **1.10** Drag the label of an arrow along it · S · `isBoundTextGrabbable`
+- [x] **1.11** Shift, Alt and Ctrl act on the point being dragged as soon as they are pressed, not only once the pointer moves · S · `maybeHandleArrowPointlikeDrag`
 
 ## 2. Selecting and arranging
 
@@ -154,7 +154,7 @@ The server part of AI exists.
 
 ## Done
 
-1004 of 1015 recorded cases give the same result as in the old app. They cover the features below and those ticked above, not the pending ones. The other 11 are under [Different on purpose](#different-on-purpose).
+1194 of 1215 recorded cases give the same result as in the old app. They cover the features below and those ticked above, not the pending ones. The other 21 are under [Different on purpose](#different-on-purpose).
 
 **Tools**
 
@@ -162,7 +162,7 @@ The server part of AI exists.
 - [x] Insert an image from a file
 - [x] Keep the tool after drawing (`Q`)
 - [x] All tool shortcuts, letters and numbers
-- [x] Hold Shift, Alt or Space while drawing, moving, resizing, turning and panning
+- [x] Hold Shift, Alt or Space while drawing, moving, resizing, turning and panning; what is dragged follows a key as soon as it is pressed
 
 **Editing**
 
@@ -174,6 +174,8 @@ The server part of AI exists.
 - [x] Close lines into polygons by choosing a background, and break them open again in the panel
 - [x] Frames that hold, move and drop what is in them
 - [x] Arrows that attach to shapes and follow them; sharp, curved and elbow ones, to choose in the panel or with `A`
+- [x] Labels of arrows that can be dragged along them
+- [x] In the menu: whether arrows attach (Ctrl does the opposite), and whether they snap to the middles of sides; both are kept
 - [x] Arrowheads for both ends of an arrow, with a key for most of them
 - [x] Elbow arrows that go around shapes, snap to the middles of sides, and have segments to drag, pin and release
 - [x] Erase by dragging: what will go is faint until the release, Alt (Option on a Mac) spares it again, and a trail follows the pointer
@@ -206,7 +208,9 @@ The server part of AI exists.
   - Dragging the whole line can be undone. In the old app nothing can be undone after that.
   - Clicking the line of an attached arrow leaves it attached. The old app lets go of its end.
   - Escape drops the new point that follows the pointer with Alt. The old app keeps it.
+  - Clicking the label of the arrow does nothing. The old app is left with the points of an arrow that isn't selected.
   - Alt+Shift+click always locks the angle from the last point. In the old app it is the one before that until the pointer moves again.
+- A new arrow is selected even if Ctrl is held at the click that ends it. The old app leaves it unselected.
 - A line whose ends join when it gets a background is saved with its new size. The old app saves the one from before.
 - Every turn of the wheel zooms. The old app loses one right after it zoomed.
 - While resizing and drawing, the guides show at once. In the old app they show one movement of the pointer late.

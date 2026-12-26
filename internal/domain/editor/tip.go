@@ -43,9 +43,9 @@ func (e *Editor) TipAt(at geom.Point, m Modifiers) (geom.Point, bool) {
 }
 
 // tipAt finds the free end of an arrow at a place, unless something else lies
-// over it. Ctrl keeps arrows from being attached, here as elsewhere.
+// over it, or arrows aren't attached now.
 func (e *Editor) tipAt(p geom.Point, held Modifiers) (tip, bool) {
-	if held.Ctrl {
+	if !e.attaches(held) {
 		return tip{}, false
 	}
 	m := e.byID()

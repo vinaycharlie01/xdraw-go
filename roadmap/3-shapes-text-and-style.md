@@ -874,7 +874,7 @@ WHAT TO TEST
 - a drag that starts on a shape
 
 OTHER TASKS
-It builds on 1.8, which is done: `editor/tip.go` has the ends of arrows, with the highlight, the cursor and the drag for a width, and `clickText` in `editor/text.go` decides what a click does. What is left is dragging a text that is on its own, the outline of a text or shape under the pointer, and the cursor there.
+It builds on 1.8, which is done: `editor/tip.go` has the ends of arrows, with the highlight, the cursor and the drag for a width, and `clickText` in `editor/text.go` decides what a click does. What is left is dragging a text that is on its own, the outline of a text or shape under the pointer, and the cursor there. A click on a text or label that is there already should also put the caret where it was clicked; now it goes to the end.
 
 DONE WHEN
 - The app does all of the above, and looks like the old app.

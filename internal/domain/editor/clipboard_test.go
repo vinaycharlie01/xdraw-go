@@ -27,9 +27,9 @@ func TestClipboard(t *testing.T) {
 		{"spaces", nil, " \n", 0, ""},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
-			e, at := newEditor(m), geom.Point{}
+			e, h := newEditor(m), hand{}
 			for _, step := range tt.steps {
-				play(t, e, step, &at)
+				play(t, e, step, &h)
 			}
 			what := tt.paste
 			if what == "" {

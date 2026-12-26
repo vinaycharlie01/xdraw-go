@@ -17,8 +17,9 @@ const (
 	minLine = 20
 	// confirm is how close to the last point a click ends a line.
 	confirm = 8
-	// lockAngle is what Shift turns lines by.
-	lockAngle = math.Pi / 12
+	// lockAngle is what Shift turns lines by: 15 degrees, as numbers of 64 bits
+	// have it. The exact one makes 45 degrees a bit less than three of it.
+	lockAngle = 0.2617993877991494
 	// dot is the length of a stroke that didn't move.
 	dot = 0.0001
 )
@@ -28,6 +29,7 @@ func (e *Editor) Down(at geom.Point, m Modifiers, middle bool) {
 	if e.Pressed() {
 		return
 	}
+	e.at, e.held, e.stirred = at, m, false
 	e.Written(false)
 	e.guide(nil)
 	p := e.view.Scene(at)
@@ -61,6 +63,7 @@ func (e *Editor) Down(at geom.Point, m Modifiers, middle bool) {
 
 // Move moves the pointer, pressed or not.
 func (e *Editor) Move(at geom.Point, m Modifiers) {
+	e.at, e.held, e.stirred = at, m, true
 	switch {
 	case e.gesture.move != nil:
 		e.gesture.move(at, m)
@@ -77,8 +80,32 @@ func (e *Editor) Move(at geom.Point, m Modifiers) {
 	}
 }
 
+// Hold tells which modifiers are held now. They change what is being drawn or
+// dragged at once, though the pointer rests. It ports what keydown and keyup do
+// in App.tsx, and maybeHandleArrowPointlikeDrag.
+func (e *Editor) Hold(m Modifiers) {
+	if m == e.held {
+		return
+	}
+	e.held = m
+	switch {
+	case e.Pressed() && !e.stirred: // what is only pressed isn't dragged yet
+	case e.line != nil:
+		if e.line.loose {
+			e.aim(e.view.Scene(e.at), m)
+		}
+	case e.Pressed():
+		if e.gesture.heeds {
+			e.gesture.move(e.at, m)
+		}
+	default:
+		e.revision++ // what can be attached or dragged now looks another way
+	}
+}
+
 // Up releases the pointer.
 func (e *Editor) Up(at geom.Point, m Modifiers) {
+	e.at, e.held = at, m
 	g, bent := e.gesture, e.bent
 	e.gesture, e.bent, e.dragging = gesture{}, false, false
 	if g.up != nil {
@@ -175,7 +202,7 @@ func (e *Editor) shaping(from geom.Point, t element.Type) gesture {
 		e.changeOne(el.ID, func(el *element.Element) { el.X, el.Y, el.Width, el.Height = x, y, w, h })
 		e.guideBox(element.Bounds{x, y, x + w, y + h}, dragged, e.snaps(m))
 	}
-	return gesture{move: move, up: func(geom.Point, Modifiers) {
+	return gesture{heeds: true, move: move, up: func(geom.Point, Modifiers) {
 		drawn := e.find(el.ID)
 		if drawn == nil {
 			return
@@ -287,7 +314,7 @@ func (e *Editor) lining(from geom.Point, t element.Type, m Modifiers) gesture {
 	drawn := &pull{drawn: true, inside: m.Alt, from: &from}
 	if t == element.Arrow {
 		drawn.enclosing = e.enclosing(from, nil)
-		e.attach(id, startEnd, from, from, keysOf(m), &pull{drawn: true, enclosing: drawn.enclosing})
+		e.attach(id, startEnd, from, from, e.keysOf(m), &pull{drawn: true, enclosing: drawn.enclosing})
 		e.hover(from)
 		if b := e.find(id).StartBinding; b != nil && b.Mode == inside && el.Elbowed {
 			e.suggest(e.find(b.ElementID), from, false)
@@ -303,14 +330,14 @@ func (e *Editor) lining(from geom.Point, t element.Type, m Modifiers) gesture {
 			to = locked(pivot, to)
 		}
 		if t == element.Arrow {
-			e.pullEnd(id, endEnd, to, e.view.Scene(at), keysOf(m), drawn)
+			e.pullEnd(id, endEnd, to, e.view.Scene(at), e.keysOf(m), drawn)
 			return
 		}
 		e.changeOne(id, func(el *element.Element) {
 			setPoints(el, []geom.Point{{}, {to[0] - from[0], to[1] - from[1]}})
 		})
 	}
-	return gesture{move: move, up: func(at geom.Point, m Modifiers) {
+	return gesture{heeds: true, move: move, up: func(at geom.Point, m Modifiers) {
 		if geom.Distance(at, start) < minLine {
 			e.changeOne(id, func(el *element.Element) { setPoints(el, el.Points[:1:1]) })
 			e.line = &line{id: id, pull: drawn}
@@ -402,7 +429,7 @@ func (e *Editor) aimArrow(p geom.Point, m Modifiers) {
 			i := len(el.Points) - 1
 			p = onCanvas(all, el, locked(el.Points[i-1], onLine(all, el, p)))
 		}
-		e.pullEnd(l.id, endEnd, p, p, keysOf(m), l.pull)
+		e.pullEnd(l.id, endEnd, p, p, e.keysOf(m), l.pull)
 		return
 	}
 	fixed := len(el.Points)
@@ -420,14 +447,14 @@ func (e *Editor) aimArrow(p geom.Point, m Modifiers) {
 	if m.Shift {
 		to = onCanvas(all, el, locked(pivot, next))
 	}
-	if !l.loose { // it is only attached when it moves on
+	if !l.loose { // but for the first point, it is only attached when it moves on
 		l.loose = true
 		e.changeOne(l.id, func(el *element.Element) { setPoints(el, append(el.Points[:fixed:fixed], onLine(all, el, to))) })
-		if !el.Elbowed {
+		if !el.Elbowed && fixed > 1 {
 			return
 		}
 	}
-	e.pullEnd(l.id, endEnd, to, p, keysOf(m), l.pull)
+	e.pullEnd(l.id, endEnd, to, p, e.keysOf(m), l.pull)
 }
 
 // ends reports whether a click ends the arrow being drawn, because of what it
@@ -438,10 +465,10 @@ func (l *line) ends(e *Editor, p geom.Point, m Modifiers) bool {
 	if el.Elbowed {
 		return len(el.Points) > 1
 	}
-	if m.Ctrl || el.Type != element.Arrow || len(el.Points) < 2 {
+	if !e.attaches(m) || el.Type != element.Arrow || len(el.Points) < 2 {
 		return false
 	}
-	holds := e.holds(all, el, endEnd, onCanvas(all, el, el.Points[len(el.Points)-1]), p, keys{}, l.pull)
+	holds := e.holds(all, el, endEnd, onCanvas(all, el, el.Points[len(el.Points)-1]), p, keys{anywhere: !e.midpoints}, l.pull)
 	from, to := holds[startEnd], holds[endEnd]
 	if to.to == nil {
 		return false
@@ -459,7 +486,7 @@ func (e *Editor) dropEnd(id string, p geom.Point, m Modifiers, d *pull) {
 		el := all[id]
 		to = onCanvas(all, el, el.Points[len(el.Points)-1])
 	}
-	e.attach(id, endEnd, to, p, keysOf(m), d)
+	e.attach(id, endEnd, to, p, e.keysOf(m), d)
 }
 
 func (e *Editor) clickLine(p geom.Point, m Modifiers) gesture {
@@ -509,7 +536,7 @@ func (e *Editor) finishLine(keepEnd bool) {
 		all := e.byID()
 		if el := all[l.id]; el.EndBinding != nil && len(el.Points) > 1 {
 			at := onCanvas(all, el, el.Points[len(el.Points)-1])
-			e.attach(l.id, endEnd, at, at, keys{}, l.pull)
+			e.attach(l.id, endEnd, at, at, keys{anywhere: !e.midpoints}, l.pull)
 		}
 	}
 	e.finish(l.id)

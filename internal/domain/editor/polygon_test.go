@@ -33,9 +33,9 @@ func TestPolygon(t *testing.T) {
 		{"breaking with nothing selected", append(line("300,300", "400,200", "500,300"), fill, "key Escape", open), []geom.Point{{0, 0}, {100, -100}, {200, 0}, {0, 0}}, 100, true, false},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
-			e, at := newEditor(nil), geom.Point{}
+			e, h := newEditor(nil), hand{}
 			for _, step := range tt.steps {
-				play(t, e, step, &at)
+				play(t, e, step, &h)
 			}
 			el := e.Elements()[0]
 			if !slices.Equal(el.Points, tt.points) || el.Height != tt.height || el.Polygon != tt.polygon {

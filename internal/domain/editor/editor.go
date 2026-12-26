@@ -45,8 +45,11 @@ type Editor struct {
 	now     content
 	history history
 
-	gesture   gesture // nil unless the button is down
-	line      *line   // being drawn click by click
+	gesture   gesture    // nil unless the button is down
+	at        geom.Point // where the pointer is, and
+	held      Modifiers  // what is held with it
+	stirred   bool       // the pointer moved since it was pressed
+	line      *line      // being drawn click by click
 	space     bool
 	box       *element.Bounds
 	near      *Attachment // what the arrow being drawn or bent would be attached to
@@ -59,6 +62,8 @@ type Editor struct {
 	arrowType ArrowType            // of new arrows
 	heads     [2]element.Arrowhead // of new arrows, "" for none
 	snapping  bool
+	binding   bool // arrows are attached to what they end at
+	midpoints bool // and snap to the middles of its sides
 	guiding   guiding
 	document  document
 	revision  int
@@ -76,8 +81,10 @@ type content struct {
 
 // gesture is what a pressed pointer does. The first call is for the press.
 type gesture struct {
-	move func(at geom.Point, m Modifiers)
-	up   func(at geom.Point, m Modifiers)
+	heeds  bool // the modifiers count at once, and not when the pointer moves on
+	slides bool // it is the label of an arrow that is dragged
+	move   func(at geom.Point, m Modifiers)
+	up     func(at geom.Point, m Modifiers)
 }
 
 // New returns an editor with an empty drawing.
@@ -85,7 +92,8 @@ func New(source Source, measurer text.Measurer) *Editor {
 	return &Editor{
 		source: source, measurer: measurer, tools: tool.NewState(), view: View{Zoom: 1},
 		background: drawing.DefaultBackground, style: defaultStyle(), arrowType: Round,
-		heads:    [2]element.Arrowhead{endEnd: element.HeadArrow},
+		heads:   [2]element.Arrowhead{endEnd: element.HeadArrow},
+		binding: true, midpoints: true,
 		document: document{raw: map[string]map[string]json.RawMessage{}},
 	}
 }
@@ -442,6 +450,7 @@ func (e *Editor) enter() bool {
 		return false
 	}
 	e.writeIn(selected[0])
+	e.rewrite()
 	return true
 }
 

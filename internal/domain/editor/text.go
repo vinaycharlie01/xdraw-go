@@ -35,7 +35,12 @@ const (
 type writing struct {
 	id     string
 	height float64 // of what it is the label of, before
+	whole  bool    // whether typing replaces what is there
 }
+
+// Rewriting tells whether all of the text being typed starts out selected, as it
+// does unless a single click placed the caret.
+func (e *Editor) Rewriting() bool { return e.writing != nil && e.writing.whole }
 
 // Writing is the text being typed, or nil.
 func (e *Editor) Writing() *element.Element {
@@ -256,6 +261,7 @@ func (e *Editor) Written(selected bool) {
 		return
 	}
 	e.writing = nil
+	e.revision++ // the field goes away even if nothing else changes
 	what := el
 	if el.ContainerID != nil {
 		if container := e.find(*el.ContainerID); container != nil {
@@ -516,5 +522,13 @@ func (e *Editor) DoubleClick(at geom.Point, m Modifiers) {
 	}
 	if e.tools.Active.Type == tool.Selection && !e.releaseSegment(e.view.Scene(at)) {
 		e.Write(at)
+		e.rewrite()
+	}
+}
+
+// rewrite selects all of the text that is typed in now.
+func (e *Editor) rewrite() {
+	if e.writing != nil {
+		e.writing.whole = true
 	}
 }

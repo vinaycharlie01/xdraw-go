@@ -1,5 +1,27 @@
+diff --git a/backend/tools/uiparity/main.go b/backend/tools/uiparity/main.go
+index 25fd215..89a83eb 100644
+--- a/backend/tools/uiparity/main.go
++++ b/backend/tools/uiparity/main.go
+@@ -327,14 +327,15 @@ func perform(ctx context.Context, url string, list []string) error {
+ 		chromedp.Evaluate[chromedp.Void](ready, chromedp.EvalAwaitPromise),
+ 		chromedp.Sleep(settle),
+ 	}
++	var p player
+ 	for _, s := range list {
+-		a, err := parse(s)
++		a, err := p.parse(s)
+ 		if err != nil {
+ 			return err
+ 		}
+ 		actions = append(actions, a, chromedp.Sleep(frame))
+ 	}
+-	rest, err := parse("move 640,720") // off the buttons
++	rest, err := p.parse("move 640,720") // off the buttons
+ 	if err != nil {
+ 		return err
+ 	}
 diff --git a/backend/tools/uiparity/play.go b/backend/tools/uiparity/play.go
-index b59389a..644255b 100644
+index b59389a..f9a72d4 100644
 --- a/backend/tools/uiparity/play.go
 +++ b/backend/tools/uiparity/play.go
 @@ -1,6 +1,7 @@
@@ -10,25 +32,61 @@ index b59389a..644255b 100644
  	"context"
  	"encoding/json"
  	"fmt"
-@@ -50,7 +51,11 @@ var modifiers = map[string]chromedp.Modifier{
+@@ -40,27 +41,41 @@ var modifiers = map[string]chromedp.Modifier{
+ 	"shift": chromedp.ModifierShift, "ctrl": chromedp.ModifierCtrl, "alt": chromedp.ModifierAlt,
+ }
+ 
++// player is what steps leave to the next ones.
++type player struct {
++	kept chromedp.Modifier // the modifier keys that are held
++	at   point             // where the last press left the pointer
++}
++
+ // parse reads a step. Modifiers come first, joined by a plus:
+ //
+ //	click <tool>            click a button of the toolbar
+ //	key <key>, ctrl <key>   press a key; a capital letter without shift is Caps Lock
+ //	hold space              until "release space"
++//	hold shift, ctrl, alt   the same for a modifier key, on its own
+ //	type <text>
+ //	tap x,y                 click the canvas
  //	double x,y              click it twice
  //	move x,y
  //	drag x,y x,y…           press at the first point, release at the last
 +//	press x,y x,y…          the same, but don't release
 +//	drop x,y x,y…           go on after press, and release at the last point
++//	let go                  release after press, without moving on
  //	wheel x,y dx,dy
+-func parse(step string) (action, error) {
 +//	choose name             a button of the panel, by its data-testid
 +//	choose arrowhead_end x  what an end of an arrow looks like, or none
- func parse(step string) (action, error) {
++//	choose arrowBinding     a setting in the menu of the canvas, and midpointSnapping
++func (p *player) parse(step string) (action, error) {
++	kept := &p.kept
  	verb, what, _ := strings.Cut(step, " ")
  	words := strings.Split(verb, "+")
-@@ -74,6 +79,14 @@ func parse(step string) (action, error) {
+-	var held chromedp.Modifier
++	held := *kept
+ 	for len(words) > 0 && modifiers[words[0]] != 0 {
+ 		held |= modifiers[words[0]]
+ 		words = words[1:]
+ 	}
+ 	verb = strings.Join(words, "+")
+-	if verb == "" && held != 0 {
++	if verb == "" && held != *kept {
+ 		verb = "key"
+ 	}
+ 	wrong := fmt.Errorf("unknown step %q", step)
+@@ -74,25 +89,55 @@ func parse(step string) (action, error) {
  			return nil, wrong
  		}
  		return drag([]point{at}, held), nil
 +	case "choose":
 +		if end, head, ok := strings.Cut(what, " "); ok {
 +			return chooseHead(end, head)
++		}
++		if settings[what] {
++			return chooseSetting(what), nil
 +		}
 +		name := cmp.Or(labels[what], what)
 +		return chromedp.Func(func(ctx context.Context, t *chromedp.Target) error {
@@ -37,7 +95,29 @@ index b59389a..644255b 100644
  	case "key":
  		return steps(key(input.DispatchKeyEventTypeRawKeyDown, what, held), key(input.DispatchKeyEventTypeKeyUp, what, held)), nil
  	case "type":
-@@ -88,11 +101,15 @@ func parse(step string) (action, error) {
+ 		return insert(what), nil
+ 	case "hold":
++		if m := modifiers[what]; m != 0 {
++			*kept |= m
++			return steps(pressModifiers(m, *kept, true)...), nil
++		}
+ 		return key(input.DispatchKeyEventTypeRawKeyDown, " ", held), nil
+ 	case "release":
++		if m := modifiers[what]; m != 0 {
++			*kept &^= m
++			return steps(pressModifiers(m, *kept, false)...), nil
++		}
+ 		return key(input.DispatchKeyEventTypeKeyUp, " ", held), nil
+ 	}
++	if verb == "let" && what == "go" {
++		return mouse(input.DispatchMouseEventTypeMouseReleased, p.at, held, false), nil
++	}
+ 	points, err := parsePoints(what)
++	if len(points) > 0 {
++		p.at = points[len(points)-1]
++	}
++	holding := func(held chromedp.Modifier, a action) action { return holding(held, *kept, a) }
+ 	switch {
  	case err != nil:
  		return nil, fmt.Errorf("%w: %w", wrong, err)
  	case verb == "double" && len(points) == 1:
@@ -56,7 +136,7 @@ index b59389a..644255b 100644
  	case verb == "wheel" && len(points) == 2:
  		return wheel(points[0], points[1], held), nil
  	}
-@@ -122,15 +139,27 @@ func steps(actions ...action) action {
+@@ -122,15 +167,27 @@ func steps(actions ...action) action {
  
  // drag presses the button at the first point and releases it at the last.
  func drag(points []point, held chromedp.Modifier) action {
@@ -90,7 +170,7 @@ index b59389a..644255b 100644
  }
  
  func mouse(kind input.DispatchMouseEventType, at point, held chromedp.Modifier, down bool) action {
-@@ -147,10 +176,10 @@ func mouse(kind input.DispatchMouseEventType, at point, held chromedp.Modifier,
+@@ -147,10 +204,10 @@ func mouse(kind input.DispatchMouseEventType, at point, held chromedp.Modifier,
  	return send(params)
  }
  
@@ -103,7 +183,7 @@ index b59389a..644255b 100644
  	}
  	release := press
  	release.Type, release.Buttons = input.DispatchMouseEventTypeMouseReleased, 0
-@@ -240,6 +269,12 @@ func readOutcome(document string) (outcome, error) {
+@@ -240,6 +297,12 @@ func readOutcome(document string) (outcome, error) {
  	state := saved.AppState
  	o.Tool, o.Locked = state.ActiveTool.Type, state.ActiveTool.Locked
  	o.Scroll, o.Zoom = point{state.ScrollX, state.ScrollY}, state.Zoom.Value
@@ -116,7 +196,7 @@ index b59389a..644255b 100644
  	for i, e := range saved.Elements {
  		if id, _ := e["id"].(string); state.SelectedElementIds[id] {
  			o.Selected = append(o.Selected, i)
-@@ -247,7 +282,83 @@ func readOutcome(document string) (outcome, error) {
+@@ -247,7 +310,104 @@ func readOutcome(document string) (outcome, error) {
  		for _, field := range arbitrary {
  			delete(e, field)
  		}
@@ -147,28 +227,49 @@ index b59389a..644255b 100644
 +	return v
 +}
 +
-+// holding presses the modifier keys themselves too, as a person does.
-+func holding(held chromedp.Modifier, a action) action {
-+	names := []struct {
++// holding presses the modifier keys themselves too, as a person does, but for
++// those that are kept from before.
++func holding(held, kept chromedp.Modifier, a action) action {
++	own := held &^ kept
++	return steps(append(append(pressModifiers(own, held, true), a), pressModifiers(own, kept, false)...)...)
++}
++
++// pressModifiers presses or releases modifier keys. Then all of held are down.
++func pressModifiers(which, held chromedp.Modifier, down bool) []action {
++	kind := input.DispatchKeyEventTypeKeyUp
++	if down {
++		kind = input.DispatchKeyEventTypeRawKeyDown
++	}
++	var out []action
++	for _, n := range []struct {
 +		m    chromedp.Modifier
 +		name string
 +		code string
-+	}{{chromedp.ModifierShift, "Shift", "ShiftLeft"}, {chromedp.ModifierCtrl, "Control", "ControlLeft"}, {chromedp.ModifierAlt, "Alt", "AltLeft"}}
-+	var down, up []action
-+	for _, n := range names {
-+		if held&n.m == 0 {
++	}{{chromedp.ModifierShift, "Shift", "ShiftLeft"}, {chromedp.ModifierCtrl, "Control", "ControlLeft"}, {chromedp.ModifierAlt, "Alt", "AltLeft"}} {
++		if which&n.m == 0 {
 +			continue
 +		}
-+		press := func(kind input.DispatchKeyEventType, m chromedp.Modifier) action {
-+			return chromedp.Func(func(ctx context.Context, _ *chromedp.Target) error {
-+				_, err := chromedp.Call(ctx, input.DispatchKeyEvent, input.DispatchKeyEventParams{Type: kind, Key: n.name, Code: n.code, Modifiers: int64(m)})
-+				return err
-+			})
-+		}
-+		down = append(down, press(input.DispatchKeyEventTypeRawKeyDown, held))
-+		up = append(up, press(input.DispatchKeyEventTypeKeyUp, 0))
++		out = append(out, chromedp.Func(func(ctx context.Context, _ *chromedp.Target) error {
++			_, err := chromedp.Call(ctx, input.DispatchKeyEvent, input.DispatchKeyEventParams{Type: kind, Key: n.name, Code: n.code, Modifiers: int64(held)})
++			return err
++		}))
 +	}
-+	return steps(append(append(down, a), up...)...)
++	return out
++}
++
++// settings are in the menu of the canvas.
++var settings = map[string]bool{"arrowBinding": true, "midpointSnapping": true}
++
++// chooseSetting opens the menu of the canvas at an empty place, and picks one.
++func chooseSetting(name string) action {
++	run := func(script string) action {
++		return chromedp.Func(func(ctx context.Context, _ *chromedp.Target) error {
++			return chromedp.Do(ctx, chromedp.Evaluate[chromedp.Void](script), chromedp.Sleep(5*frame))
++		})
++	}
++	return steps(
++		run(`void document.querySelector("canvas.interactive").dispatchEvent(new MouseEvent("contextmenu", {bubbles: true, cancelable: true, clientX: 1000, clientY: 740}))`),
++		run(fmt.Sprintf("document.querySelector('[data-testid=%q]').click()", name)))
 +}
 +
 +// heads are the names of the arrowheads in the picker.
