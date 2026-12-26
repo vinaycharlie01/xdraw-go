@@ -87,8 +87,3 @@ Found a bug or missing something? [Open an issue](https://github.com/vinaycharli
 ## License
 
 [MIT](LICENSE)
-<<<<<<< HEAD
-=======
-# xdraw
-# xdraw
->>>>>>> 0def735 (first commit)

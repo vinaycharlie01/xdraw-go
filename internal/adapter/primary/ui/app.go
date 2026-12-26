@@ -1,0 +1,496 @@
+// Package ui is the window with the editor. It draws with mygo, so there is no
+// web page in it: package editor decides what happens, and this package shows
+// it and passes on what the mouse and keyboard do.
+package ui
+
+import (
+	"context"
+	"encoding/base64"
+	"errors"
+	"fmt"
+	"net/http"
+	"path/filepath"
+	"strings"
+	"time"
+
+	s "github.com/egoist/mygo/style"
+	"github.com/egoist/mygo/ui"
+
+	"github.com/vinaycharlie01/xdraw-go/internal/domain/drawing"
+	"github.com/vinaycharlie01/xdraw-go/internal/domain/editor"
+	"github.com/vinaycharlie01/xdraw-go/internal/domain/element"
+	"github.com/vinaycharlie01/xdraw-go/internal/domain/font"
+	"github.com/vinaycharlie01/xdraw-go/internal/domain/geom"
+	"github.com/vinaycharlie01/xdraw-go/internal/domain/locale"
+	"github.com/vinaycharlie01/xdraw-go/internal/domain/tool"
+	"github.com/vinaycharlie01/xdraw-go/internal/port"
+)
+
+// saveDelay is how long the drawing changes before it is kept.
+const saveDelay = 500 * time.Millisecond
+
+// Config is what the window needs.
+type Config struct {
+	Texts    locale.Texts
+	Fonts    port.Typesetter
+	Desk     port.Desk
+	Chooser  port.Chooser
+	Exporter port.Exporter
+	Source   editor.Source
+	Mac      bool // keys are named as on a Mac
+	// Later runs a function on the thread of the window after a while.
+	Later func(time.Duration, func())
+}
+
+// App is the editor in a window. Its methods run on the thread of the window.
+type App struct {
+	Config
+	editor  *editor.Editor
+	painter *painter
+
+	// tick counts the changes, for what shows them.
+	tick    *ui.Signal[int]
+	menu    *ui.Signal[string] // the open menu, or ""
+	message *ui.Signal[string]
+	cursor  *ui.Signal[s.CursorShape]
+	canvas  ui.Element
+	field   ui.Element // over the text being typed
+	context *ui.Context
+
+	at      geom.Point // of the pointer, in pixels
+	mods    editor.Modifiers
+	clicks  int // of the press that is going on
+	pressed bool
+	seen    int        // the revision that was shown last
+	busy    bool       // whether a gesture was going on then
+	lit     geom.Point // the point of a line that glows
+	unsaved bool       // the drawing changed since it was kept
+	tip     tip
+}
+
+// New returns the editor with the drawing that was on the desk.
+func New(c Config) (*App, error) {
+	if err := registerFonts(c.Fonts); err != nil {
+		return nil, err
+	}
+	a := &App{
+		Config: c, editor: editor.New(c.Source, c.Fonts), painter: newPainter(c.Fonts, c.Source.Now()),
+		tick: ui.NewSignal(0), menu: ui.NewSignal(""), message: ui.NewSignal(""),
+		cursor: ui.NewSignal(s.CursorDefault), tip: newTip(),
+	}
+	data, err := c.Desk.Drawing(context.Background())
+	switch {
+	case errors.Is(err, port.ErrNotFound):
+	case err != nil:
+		return nil, err
+	default:
+		if err := a.editor.Load(data); err != nil {
+			return nil, err
+		}
+	}
+	a.seen = a.editor.Revision()
+	return a, nil
+}
+
+// fontNames are the fonts one can type with, by the names ui knows them by.
+var fontNames = map[font.Family]string{}
+
+func registerFonts(fonts port.Typesetter) error {
+	for _, family := range []font.Family{
+		font.Assistant, font.Default, font.Nunito, font.ComicShanns, font.Virgil, font.Cascadia, font.LilitaOne, font.LiberationSans,
+	} {
+		if fontNames[family] != "" {
+			continue
+		}
+		faces, err := fonts.TrueType(family)
+		if err != nil {
+			return err
+		}
+		name := fmt.Sprintf("Xdraw %d", family.ID)
+		for _, data := range faces {
+			if err := ui.RegisterFont(data, name); err != nil {
+				return fmt.Errorf("font %d: %w", family.ID, err)
+			}
+		}
+		fontNames[family] = name
+	}
+	return nil
+}
+
+// Keep saves the drawing if it changed.
+func (a *App) Keep() {
+	if !a.unsaved {
+		return
+	}
+	data, err := a.editor.Keep()
+	if err == nil {
+		err = a.Desk.SaveDrawing(context.Background(), data)
+	}
+	if err != nil {
+		a.fail(err)
+		return
+	}
+	a.unsaved = false
+}
+
+func (a *App) fail(err error) {
+	if err != nil && !errors.Is(err, port.ErrCancelled) {
+		a.message.Set(err.Error())
+	}
+}
+
+// do changes the editor and shows the outcome.
+func (a *App) do(change func(e *editor.Editor)) {
+	writing := a.editor.Writing()
+	change(a.editor)
+	a.show()
+	if writing != nil && a.editor.Writing() == nil {
+		a.canvas.Focus()
+	}
+}
+
+func (a *App) show() {
+	if !a.editor.Pressed() || a.editor.Panning() { // a drag keeps the cursor it began with
+		a.cursor.Set(a.cursorShape())
+	}
+	if lit, _ := a.editor.KnobAt(a.at); lit != a.lit {
+		a.lit = lit
+		a.canvas.Repaint()
+	}
+	changed, pressed := a.seen != a.editor.Revision(), a.busy != a.editor.Pressed()
+	if !changed && !pressed {
+		return
+	}
+	a.seen, a.busy = a.editor.Revision(), a.editor.Pressed()
+	a.canvas.Repaint()
+	a.tick.Update(func(n int) int { return n + 1 })
+	if changed && !a.unsaved {
+		a.unsaved = true
+		if a.Later != nil {
+			a.Later(saveDelay, a.Keep)
+		}
+	}
+}
+
+// act is do for a button: the keyboard returns to the canvas.
+func (a *App) act(change func(e *editor.Editor)) func() {
+	return func() {
+		a.menu.Set("")
+		a.do(change)
+		if a.editor.Writing() == nil {
+			a.canvas.Focus()
+		} else {
+			a.field.Focus()
+		}
+	}
+}
+
+// View makes the window.
+func (a *App) View() {
+	a.context = ui.Current()
+	root := ui.Box().Style(s.Width(s.Fill), s.Height(s.Fill), s.Background(s.Hex("#ffffff")),
+		s.Font(fontNames[font.Assistant]), s.TextColor(ink), s.FontSize(14))
+	root.Children(func() {
+		a.canvas = ui.Box().Label("canvas").Ref(&a.canvas).Focusable().AutoFocus().
+			Style(s.Position(s.Absolute), s.Left(0), s.Top(0), s.Width(s.Fill), s.Height(s.Fill), s.Cursor(a.cursor)).
+			Draw(a.paint).
+			OnPointer(a.point).
+			OnPointerMove(func(x, y float32) { a.move(pixel(x, y), a.held()) }).
+			OnScroll(a.scroll).
+			OnPinch(a.pinch).
+			OnKey(a.key).
+			OnKeyUp(func(k ui.KeyEvent) bool {
+				if name := keyName(k); name != "" {
+					a.do(func(e *editor.Editor) { e.Release(name) })
+				}
+				return false
+			}).
+			OnFocus(func(on bool) {
+				if !on {
+					a.do(func(e *editor.Editor) { e.Release(" ") })
+				}
+			})
+		a.typing()
+		a.toolbar()
+		a.panel()
+		a.footer()
+		a.mainMenu()
+		a.toast()
+		a.tooltip()
+	})
+	size := a.canvas.Size()
+	ui.Effect(func() {
+		if now := size.Get(); now.Width > 0 && now.Height > 0 {
+			a.editor.Resize(float64(now.Width), float64(now.Height))
+		}
+	})
+}
+
+func pixel(x, y float32) geom.Point { return geom.Point{float64(x), float64(y)} }
+
+func modifiers(m ui.Modifiers) editor.Modifiers {
+	return editor.Modifiers{Shift: m&ui.Shift != 0, Alt: m&ui.Alt != 0, Ctrl: m&ui.Cmd != 0}
+}
+
+func (a *App) held() editor.Modifiers { return modifiers(a.context.Modifiers()) }
+
+func (a *App) move(at geom.Point, m editor.Modifiers) {
+	if at == a.at && m == a.mods {
+		return // a release is followed by a move to where the pointer is already
+	}
+	a.at, a.mods = at, m
+	a.tip.at.Set(at)
+	a.do(func(e *editor.Editor) { e.Move(at, m) })
+}
+
+const (
+	leftButton   = 0
+	middleButton = 2
+)
+
+func (a *App) point(p ui.PointerEvent) {
+	m := modifiers(p.Mods)
+	if p.Kind == ui.PointerMove {
+		if a.pressed {
+			a.move(pixel(p.X, p.Y), m)
+		}
+		return
+	}
+	a.at, a.mods = pixel(p.X, p.Y), m
+	switch p.Kind {
+	case ui.PointerPress:
+		if p.Button != leftButton && p.Button != middleButton || a.pressed {
+			return
+		}
+		a.pressed, a.clicks = true, p.Clicks
+		a.tip.icon.Set("")
+		a.menu.Set("")
+		a.canvas.Focus()
+		a.do(func(e *editor.Editor) {
+			e.Down(a.at, m, p.Button == middleButton)
+		})
+	case ui.PointerRelease, ui.PointerCancel:
+		if !a.pressed {
+			return
+		}
+		a.pressed = false
+		a.do(func(e *editor.Editor) {
+			e.Up(a.at, m)
+			if a.clicks == 2 && p.Kind == ui.PointerRelease {
+				e.DoubleClick(a.at)
+			}
+		})
+	default:
+	}
+}
+
+func (a *App) scroll(v ui.ScrollEvent) bool {
+	a.do(func(e *editor.Editor) {
+		e.Wheel(pixel(v.X, v.Y), geom.Vector{float64(v.DX), float64(v.DY)}, modifiers(v.Mods))
+	})
+	return true
+}
+
+// pinchStep is how much of a turn of the wheel a pinch to twice the size is.
+const pinchStep = 100
+
+func (a *App) pinch(p ui.Pinch) {
+	if p.Scale <= 0 {
+		return
+	}
+	a.do(func(e *editor.Editor) {
+		e.Wheel(pixel(p.X, p.Y), geom.Vector{0, (1 - float64(p.Scale)) * pinchStep * e.View().Zoom}, editor.Modifiers{Ctrl: true})
+	})
+}
+
+func (a *App) key(k ui.KeyEvent) bool {
+	name, m := keyName(k), modifiers(k.Mods)
+	if name == "" {
+		return false
+	}
+	if name == "Escape" && (a.menu.Peek() != "" || a.message.Peek() != "") {
+		a.menu.Set("")
+		a.message.Set("")
+		return true
+	}
+	if m.Ctrl && a.command(name, m) {
+		return true
+	}
+	taken, tools, arrow := false, a.editor.Tools().Active.Type, a.editor.ArrowType()
+	a.do(func(e *editor.Editor) { taken = e.Press(name, m) })
+	a.picked(name, tools, arrow)
+	return taken
+}
+
+// command handles the keys that reach outside of the drawing.
+func (a *App) command(name string, m editor.Modifiers) bool {
+	board := a.context.Clipboard()
+	switch {
+	case name == "o" && !m.Shift:
+		a.open()
+	case name == "s":
+		a.save()
+	case name == "e" && m.Shift:
+		a.export()
+	case name == "c" && !m.Shift:
+		a.copied(board, (*editor.Editor).Copy)
+	case name == "x" && !m.Shift:
+		a.copied(board, (*editor.Editor).Cut)
+	case name == "v":
+		text := board.Text()
+		a.do(func(e *editor.Editor) { e.Paste(text, a.at) })
+	default:
+		return false
+	}
+	return true
+}
+
+func (a *App) copied(board ui.Clipboard, take func(*editor.Editor) string) {
+	a.do(func(e *editor.Editor) {
+		if text := take(e); text != "" {
+			board.SetText(text)
+		}
+	})
+}
+
+func (a *App) open() {
+	a.menu.Set("")
+	name, data, err := a.Chooser.Open(context.Background())
+	if err != nil {
+		a.fail(err)
+		return
+	}
+	a.take(name, data)
+}
+
+// take shows a drawing, or puts an image into the current one.
+func (a *App) take(name string, data []byte) {
+	if kind := http.DetectContentType(data); strings.HasPrefix(kind, "image/") {
+		picture, err := ui.DecodeBitmapScaled(data, maxPicture)
+		if err != nil {
+			a.fail(fmt.Errorf("%s: %w", filepath.Base(name), err))
+			return
+		}
+		w, h := picture.Size()
+		file := drawing.File{ID: a.Source.ID(), MimeType: kind, DataURL: "data:" + kind + ";base64," + base64.StdEncoding.EncodeToString(data)}
+		a.do(func(e *editor.Editor) { e.Insert(file, float64(w), float64(h)) })
+		return
+	}
+	a.do(func(e *editor.Editor) {
+		if err := e.Load(data); err != nil {
+			a.fail(fmt.Errorf("%s: %w", filepath.Base(name), err))
+			return
+		}
+		a.seen = -1 // the new drawing counts its revisions anew
+	})
+}
+
+func (a *App) save() {
+	a.menu.Set("")
+	data, err := a.editor.Save()
+	if err == nil {
+		err = a.Chooser.Save(context.Background(), "drawing.xdraw", data)
+	}
+	a.fail(err)
+}
+
+func (a *App) export() {
+	a.menu.Set("")
+	data, err := a.editor.Save()
+	if err != nil {
+		a.fail(err)
+		return
+	}
+	svg, err := a.Exporter.SVG(context.Background(), data, port.ExportRequest{})
+	if err != nil {
+		a.fail(err)
+		return
+	}
+	a.fail(a.Chooser.Save(context.Background(), "drawing.svg", []byte(svg)))
+}
+
+func (a *App) cursorShape() s.CursorShape {
+	e := a.editor
+	switch t := e.Tools().Active.Type; {
+	case e.Panning():
+		return s.CursorGrabbing
+	case t == tool.Hand:
+		return s.CursorGrab
+	case t == tool.Text:
+		return s.CursorText
+	case t != tool.Selection:
+		return s.CursorCrosshair
+	}
+	if _, ok := e.KnobAt(a.at); ok {
+		return s.CursorPointer
+	}
+	switch e.HandleAt(a.at) {
+	case editor.Rotation:
+		return s.CursorGrab
+	case "n", "s":
+		return s.CursorResizeNS
+	case "e", "w":
+		return s.CursorResizeEW
+	case "nw", "se":
+		return s.CursorResizeNWSE
+	case "ne", "sw":
+		return s.CursorResizeNESW
+	}
+	if e.MovesAt(a.at) {
+		return s.CursorMove
+	}
+	return s.CursorDefault
+}
+
+// typing is the field over the text that is being typed.
+func (a *App) typing() {
+	id := func() string {
+		a.tick.Get()
+		if el := a.editor.Writing(); el != nil {
+			return el.ID
+		}
+		return ""
+	}
+	ui.DynamicOn(id, func(id string) {
+		if id == "" {
+			return
+		}
+		now := a.editor.Writing()
+		el := func() element.Element {
+			a.tick.Get()
+			if el := a.editor.Writing(); el != nil {
+				return *el
+			}
+			return *now
+		}
+		draft := ui.NewSignal(now.OriginalText)
+		number := func(of func(el element.Element, v editor.View) float64) func() float32 {
+			return func() float32 { return float32(of(el(), a.editor.View())) }
+		}
+		// room keeps a line from wrapping where the canvas doesn't wrap it
+		const room = 2
+		field := ui.TextAreaBase(draft)
+		field.Label("text").Ref(&a.field).AutoFocus().Scrollbars(false).Style(
+			s.Position(s.Absolute),
+			s.Left(number(func(el element.Element, v editor.View) float64 { return v.Pixel(geom.Point{el.X, el.Y})[0] })),
+			s.Top(number(func(el element.Element, v editor.View) float64 { return v.Pixel(geom.Point{el.X, el.Y})[1] })),
+			s.Width(number(func(el element.Element, v editor.View) float64 { return el.Width*v.Zoom + room })),
+			s.Height(number(func(el element.Element, v editor.View) float64 { return el.Height * v.Zoom })),
+			s.FontSize(number(func(el element.Element, v editor.View) float64 { return el.FontSize * v.Zoom })),
+			s.LineHeight(number(func(el element.Element, _ editor.View) float64 { return el.LineHeight })),
+			s.Rotate(number(func(el element.Element, _ editor.View) float64 { return float64(el.Angle) * degrees })),
+			s.Font(func() string { return fontNames[el().FontFamily] }),
+			s.TextColor(s.RGBA(0, 0, 0, 0)), // the canvas draws the letters
+			s.CaretColor(paint(now.StrokeColor, 1)),
+			s.TextAlign(alignment(now.TextAlign)),
+		)
+		field.OnChange(func() { a.do(func(e *editor.Editor) { e.Type(draft.Peek()) }) })
+		field.OnTextKey(func(k ui.TextKey) bool {
+			if k.Key != ui.KeyEscape && (k.Key != ui.KeyEnter || k.Mods&ui.Cmd == 0) {
+				return false
+			}
+			a.do(func(e *editor.Editor) { e.Written(true) })
+			return true
+		})
+	})
+}

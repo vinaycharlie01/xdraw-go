@@ -1,0 +1,127 @@
+package editor_test
+
+import (
+	"strconv"
+	"testing"
+	"time"
+
+	"github.com/vinaycharlie01/xdraw-go/internal/adapter/secondary/fonts"
+	"github.com/vinaycharlie01/xdraw-go/internal/adapter/secondary/fonts/files"
+	"github.com/vinaycharlie01/xdraw-go/internal/domain/editor"
+	"github.com/vinaycharlie01/xdraw-go/internal/domain/editor/editortest"
+	"github.com/vinaycharlie01/xdraw-go/internal/domain/geom"
+	"github.com/vinaycharlie01/xdraw-go/internal/domain/text"
+	"github.com/vinaycharlie01/xdraw-go/internal/domain/tool"
+)
+
+func measurer(t *testing.T) text.Measurer {
+	t.Helper()
+	m, err := fonts.New(files.Files)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return m
+}
+
+func newEditor(m text.Measurer) *editor.Editor {
+	n, now := 0, time.Unix(0, 0)
+	e := editor.New(editor.Source{
+		ID:     func() string { n++; return "id" + strconv.Itoa(n) },
+		Random: func() float64 { n++; return float64(n) },
+		Now:    func() time.Time { now = now.Add(40 * time.Millisecond); return now },
+	}, m)
+	e.Resize(editortest.Width, editortest.Height)
+	return e
+}
+
+// buttons are those of the panel.
+var buttons = map[string]func(e *editor.Editor){
+	"sharp-arrow": func(e *editor.Editor) { e.SetArrowType(editor.Sharp) },
+	"round-arrow": func(e *editor.Editor) { e.SetArrowType(editor.Round) },
+	"elbow-arrow": func(e *editor.Editor) { e.SetArrowType(editor.Elbow) },
+	"strokeWidth-bold": func(e *editor.Editor) {
+		next := e.Style()
+		next.Width = 4
+		e.Restyle(next)
+	},
+}
+
+// play does what a window would for a step.
+func play(t *testing.T, e *editor.Editor, step string, at *geom.Point) {
+	t.Helper()
+	s, err := editortest.Parse(step)
+	if err != nil {
+		t.Fatal(err)
+	}
+	move := func(points []geom.Point) {
+		for _, p := range points {
+			*at = p
+			e.Move(p, s.Held)
+		}
+	}
+	press := func(points []geom.Point) {
+		move(points[:1])
+		e.Down(points[0], s.Held, false)
+		move(points[1:])
+	}
+	drag := func(points []geom.Point) {
+		press(points)
+		e.Up(*at, s.Held)
+	}
+	switch s.Verb {
+	case "click":
+		if s.What == "lock" {
+			e.ToggleLock()
+		} else {
+			e.ClickTool(tool.Type(s.What))
+		}
+	case "choose":
+		choose, ok := buttons[s.What]
+		if !ok {
+			t.Fatalf("no button %q", s.What)
+		}
+		choose(e)
+	case "key":
+		if e.Writing() != nil && s.What == "Escape" {
+			e.Written(true)
+		} else {
+			e.Press(s.What, s.Held)
+		}
+	case "type":
+		e.Type(s.What)
+	case "hold":
+		e.Press(" ", s.Held)
+	case "release":
+		e.Release(" ")
+	case "tap", "drag":
+		drag(s.Points)
+	case "press":
+		press(s.Points)
+	case "drop":
+		move(s.Points)
+		e.Up(*at, s.Held)
+	case "double":
+		drag(s.Points)
+		drag(s.Points)
+		e.DoubleClick(s.Points[0])
+	case "move":
+		move(s.Points)
+	case "wheel":
+		e.Wheel(s.Points[0], geom.Vector(s.Points[1]), s.Held)
+	default:
+		t.Fatalf("unknown step %q", step)
+	}
+}
+
+// TestCases does what was done in the React app, and wants the same outcome.
+func TestCases(t *testing.T) {
+	m := measurer(t)
+	editortest.Run(t, func(t *testing.T, c editortest.Case) {
+		e, at := newEditor(m), geom.Point{}
+		for _, step := range c.Steps {
+			play(t, e, step, &at)
+		}
+		e.Move(editortest.End, editor.Modifiers{})
+		editortest.Check(t, e, c.Want)
+	})
+}
