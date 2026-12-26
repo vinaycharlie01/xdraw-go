@@ -21,13 +21,9 @@ import (
 )
 
 const (
-	frameColor     = "#bbb"
-	frameNameColor = "#999999"
-	frameRadius    = 8
-	frameNameSize  = 14
-	labelPadding   = 5
-	// erased is how visible what the eraser touched still is.
-	erased = 0.2
+	frameRadius   = 8
+	frameNameSize = 14
+	labelPadding  = 5
 
 	stickyShadow, stickyEdge = 0.16, 0.08
 	stickyFooterSize         = 12
@@ -52,6 +48,7 @@ type painter struct {
 	files   map[string]drawing.File
 	zoom    float64
 	visible element.Bounds
+	dark    bool // the colors are converted, also those in paths
 }
 
 func newPainter(fonts port.Typesetter, now time.Time) *painter {
@@ -59,8 +56,12 @@ func newPainter(fonts port.Typesetter, now time.Time) *painter {
 }
 
 // elements draws a drawing. The painter's plane is the canvas.
-func (d *painter) elements(p *ui.Painter, elements []*element.Element, files map[string]drawing.File, zoom float64, visible element.Bounds, faded func(id string) float64) {
+func (d *painter) elements(p *ui.Painter, elements []*element.Element, files map[string]drawing.File, zoom float64, visible element.Bounds, faded func(*element.Element) float64) {
 	d.p, d.m, d.files, d.zoom, d.visible = p, element.NewMap(elements), files, zoom, visible
+	if dark := p.Theme().Dark; dark != d.dark {
+		d.dark = dark
+		clear(d.paths)
+	}
 	used := make(map[*element.Element][]stroke, len(elements))
 	for _, el := range elements {
 		if paths, ok := d.paths[el]; ok {
@@ -73,7 +74,7 @@ func (d *painter) elements(p *ui.Painter, elements []*element.Element, files map
 			continue // drawn with what it belongs to
 		}
 		draw := func() {
-			opacity := faded(el.ID)
+			opacity := faded(el)
 			d.element(el, opacity)
 			if label := d.m.BoundText(el); label != nil {
 				d.element(label, opacity)
@@ -99,6 +100,9 @@ func paint(css string, opacity float64) s.Color {
 	}
 	return s.RGBA(r, g, b, float32(a*opacity))
 }
+
+// themed converts a color of the drawing for the dark theme.
+func (d *painter) themed(css string) string { return color.Themed(css, d.dark) }
 
 func (d *painter) element(el *element.Element, opacity float64) {
 	if b := d.m.VisibleBounds(el); el.Type != element.Frame && (b[0] > d.visible[2] || b[2] < d.visible[0] || b[1] > d.visible[3] || b[3] < d.visible[1]) {
@@ -175,7 +179,9 @@ func (d *painter) outline(el *element.Element) []stroke {
 	if el.Type == element.Text {
 		return d.letters(el)
 	}
-	shape, err := el.Shape(element.DefaultLook())
+	look := element.DefaultLook()
+	look.Dark = d.dark
+	shape, err := el.Shape(look)
 	if err != nil {
 		return nil // an element with numbers that can't be drawn, as in the exports
 	}
@@ -185,7 +191,7 @@ func (d *painter) outline(el *element.Element) []stroke {
 	}
 	if shape.Stroke != "" {
 		if path, err := ui.ParsePath(shape.Stroke); err == nil {
-			out = append(out, stroke{path: path, color: el.StrokeColor})
+			out = append(out, stroke{path: path, color: d.themed(el.StrokeColor)})
 		}
 	}
 	return out
@@ -275,7 +281,7 @@ func (d *painter) letters(el *element.Element) []stroke {
 		d.fonts.Draw(line, f, pen{path: path, x: x, y: float64(i)*height + baseline})
 		i++
 	}
-	return []stroke{{path: path, color: el.StrokeColor}}
+	return []stroke{{path: path, color: d.themed(el.StrokeColor)}}
 }
 
 func (d *painter) sticky(el *element.Element, opacity float64) {
@@ -293,23 +299,23 @@ func (d *painter) sticky(el *element.Element, opacity float64) {
 	}
 	note := outline(false)
 	d.p.FillPath(outline(true), paint("#000", stickyShadow*opacity))
-	d.p.FillPath(note, paint(el.BackgroundColor, opacity))
+	d.p.FillPath(note, paint(d.themed(el.BackgroundColor), opacity))
 	d.p.ClipPath(note, func() { d.p.StrokePath(note, 1, paint("#000", stickyEdge*opacity)) })
 	if footer, ok := el.StickyFooter(d.now); ok {
 		f := font.Font{Family: font.LiberationSans, Size: stickyFooterSize}
 		path := new(ui.Path)
 		d.fonts.Draw(footer.Text, f, pen{path: path, x: footer.At[0] - d.fonts.LineWidth(footer.Text, f), y: footer.At[1]})
-		d.p.FillPath(path, paint(el.StrokeColor, opacity))
+		d.p.FillPath(path, paint(d.themed(el.StrokeColor), opacity))
 	}
 }
 
 func (d *painter) frame(el *element.Element) {
 	width := 2 / d.zoom
-	d.p.Border(rect(0, 0, el.Width, el.Height), paint(frameColor, 1), float32(width), float32(frameRadius))
+	d.p.Border(rect(0, 0, el.Width, el.Height), frameColor, float32(width), float32(frameRadius))
 	size := frameNameSize / d.zoom
 	path := new(ui.Path)
 	d.fonts.Draw(el.FrameTitle(), font.Font{Family: font.Assistant, Size: size}, pen{path: path, y: -3/d.zoom - size*0.35})
-	d.p.FillPath(path, paint(frameNameColor, 1))
+	d.p.FillPath(path, frameNameColor)
 }
 
 func (d *painter) image(el *element.Element, opacity float64) {
@@ -324,7 +330,7 @@ func (d *painter) image(el *element.Element, opacity float64) {
 		d.images[*el.FileID] = picture
 	}
 	if picture == nil {
-		d.p.Fill(rect(0, 0, el.Width, el.Height), paint("#e9ecef", opacity), 0) // as while it loads
+		d.p.Fill(rect(0, 0, el.Width, el.Height), missingPicture.Alpha(float32(opacity)), 0) // as while it loads
 		return
 	}
 	w, h := picture.Size()

@@ -96,7 +96,7 @@ func (e *Editor) retype(id string, t ArrowType) {
 		case !next.Elbowed:
 			*b = m.BindingAt(m[(*b).ElementID], p, (*b).Mode)
 		case (*b).Mode != inside:
-			*b = elbow.Bind(m, &next, m[(*b).ElementID], end(i) == endEnd, e.attachReach(), true)
+			*b = elbow.Bind(m, &next, m[(*b).ElementID], end(i) == endEnd, e.attachReach(), e.binding)
 		}
 	}
 	if next.Elbowed {

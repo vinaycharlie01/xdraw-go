@@ -22,6 +22,10 @@ func (f *fakeExporter) SVG(_ context.Context, _ []byte, r port.ExportRequest) (s
 	return "<svg/>", nil
 }
 
+func (f *fakeExporter) PNG(context.Context, []byte, port.ExportRequest) ([]byte, error) {
+	return nil, nil
+}
+
 type client struct {
 	t *testing.T
 	h http.Handler

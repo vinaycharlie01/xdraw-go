@@ -2,21 +2,23 @@
 
 What the desktop app in Go has of the web app it replaces, and what is still missing. The goal is the same features, look and behavior. The list was made from the source of the web app: its actions, tools, shortcuts, menus and dialogs.
 
-**82 features are pending.** They are done one by one, from top to bottom.
+**74 features are pending.** They are done one by one, from top to bottom.
 
 | Phase | Done | Pending |
 | --- | --- | --- |
-| [1. Arrows and lines](#1-arrows-and-lines) | 6 | 5 |
+| [1. Arrows and lines](#1-arrows-and-lines) | 11 | 0 |
 | [2. Selecting and arranging](#2-selecting-and-arranging) | 1 | 14 |
-| [3. Shapes, text and style](#3-shapes-text-and-style) | 0 | 20 |
-| [4. Look of the app](#4-look-of-the-app) | 0 | 18 |
-| [5. Files and clipboard](#5-files-and-clipboard) | 0 | 11 |
+| [3. Shapes, text and style](#3-shapes-text-and-style) | 1 | 19 |
+| [4. Look of the app](#4-look-of-the-app) | 1 | 17 |
+| [5. Files and clipboard](#5-files-and-clipboard) | 1 | 10 |
 | [6. Library, charts and diagrams](#6-library-charts-and-diagrams) | 0 | 4 |
 | [7. Working together](#7-working-together) | 0 | 6 |
 | [8. AI and the web](#8-ai-and-the-web) | 0 | 4 |
-| **Total** | **7** | **82** |
+| **Total** | **15** | **74** |
 
 S, M and L are the sizes of the work: small, medium, large. The names after it are where the feature is in the old source, under `frontend/packages` or `frontend/xdraw-app` of commit `bab6b59`.
+
+`cmd/xdraw-mcp-go`, which lets an AI draw, wasn't in the web app and isn't counted. It could still get tools to align and distribute, to check and compare drawings, to use shape libraries and charts, and to draw in the app while it is open.
 
 ## How a feature gets done
 
@@ -41,11 +43,11 @@ First, as most drawings use them.
 - [x] **1.4** Elbow arrows that find their way around shapes, with segments to drag · L · `element/elbowArrow.ts`
 - [x] **1.5** Arrowheads to choose for both ends, 14 kinds and none · S · `changeArrowhead`
 - [x] **1.6** Edit the points of a line one by one: add, delete, select several (Ctrl+Enter) · M · `toggleLinearEditor`
-- [ ] [**1.7**](roadmap/1-arrows-and-lines.md#17-lines-and-polygons) Close a line into a polygon, and open it · S · `togglePolygon`
-- [ ] [**1.8**](roadmap/1-arrows-and-lines.md#18-text-at-the-end-of-an-arrow) Text at the end of an arrow · M · `element/arrowEndpointText.ts`
-- [ ] [**1.9**](roadmap/1-arrows-and-lines.md#19-settings-for-attaching-arrows) Settings: attach arrows, snap to the middle of sides · S · `arrowBinding`, `midpointSnapping`
-- [ ] [**1.10**](roadmap/1-arrows-and-lines.md#110-drag-the-label-of-an-arrow) Drag the label of an arrow along it · S · `isBoundTextGrabbable`
-- [ ] [**1.11**](roadmap/1-arrows-and-lines.md#111-modifier-keys-act-at-once) Shift, Alt and Ctrl act on the point being dragged as soon as they are pressed, not only once the pointer moves · S · `maybeHandleArrowPointlikeDrag`
+- [x] **1.7** Close a line into a polygon, and open it · S · `togglePolygon`
+- [x] **1.8** Text at the end of an arrow, with the text tool · M · `element/arrowEndpointText.ts`
+- [x] **1.9** Settings: attach arrows, snap to the middle of sides · S · `arrowBinding`, `midpointSnapping`
+- [x] **1.10** Drag the label of an arrow along it · S · `isBoundTextGrabbable`
+- [x] **1.11** Shift, Alt and Ctrl act on the point being dragged as soon as they are pressed, not only once the pointer moves · S · `maybeHandleArrowPointlikeDrag`
 
 ## 2. Selecting and arranging
 
@@ -85,12 +87,12 @@ First, as most drawings use them.
 - [ ] [**3.16**](roadmap/3-shapes-text-and-style.md#316-links) Links on elements, and to other elements (Ctrl+K) · M · `hyperlink`, `ElementLinkDialog.tsx`
 - [ ] [**3.17**](roadmap/3-shapes-text-and-style.md#317-flowcharts-from-the-keyboard) Flowcharts from the keyboard (Ctrl+arrows, Alt+arrows) · M · `element/flowchart.ts`
 - [ ] [**3.18**](roadmap/3-shapes-text-and-style.md#318-laser-pointer) Laser pointer (K) · M · `laserTrails.ts`
-- [ ] [**3.19**](roadmap/3-shapes-text-and-style.md#319-trail-of-the-eraser) Trail behind the eraser · S · `eraser/index.ts`
+- [x] **3.19** Trail behind the eraser · S · `eraser/index.ts`
 - [ ] [**3.20**](roadmap/3-shapes-text-and-style.md#320-text-tool) Text tool: drag for a text of a fixed width, and show what a click would label or edit · M · `App.textTool.ts`
 
 ## 4. Look of the app
 
-- [ ] [**4.1**](roadmap/4-look-of-the-app.md#41-dark-mode) Dark mode, light mode and that of the system (Alt+Shift+D) · M · `toggleTheme`
+- [x] **4.1** Dark mode, light mode and that of the system (Alt+Shift+D) · M · `toggleTheme`
 - [ ] [**4.2**](roadmap/4-look-of-the-app.md#42-languages) Choose the language, of 31, with the window mirrored for right-to-left ones · M · `LanguageList.tsx`
 - [ ] [**4.3**](roadmap/4-look-of-the-app.md#43-zoom-menu-and-zoom-to-fit) Zoom menu; zoom to fit (Shift+1) and to the selection (Shift+2) · S · `actionCanvas.tsx`
 - [ ] [**4.4**](roadmap/4-look-of-the-app.md#44-pages-by-key) Page up, down, left and right by key · S · `App.tsx`
@@ -111,7 +113,7 @@ First, as most drawings use them.
 
 ## 5. Files and clipboard
 
-- [ ] [**5.1**](roadmap/5-files-and-clipboard.md#51-export-png) Export PNG, with scale and a check of the size · M · `scene/export.ts`
+- [x] **5.1** Export PNG, with scale and a check of the size · M · `scene/export.ts`
 - [ ] [**5.2**](roadmap/5-files-and-clipboard.md#52-export-dialog) Export dialog: preview, background, dark, padding, only the selection, drawing data in the image · M · `ImageExportDialog.tsx`
 - [ ] [**5.3**](roadmap/5-files-and-clipboard.md#53-open-a-picture-with-its-drawing) Open a PNG or SVG that has its drawing in it · S · `data/blob.ts`
 - [ ] [**5.4**](roadmap/5-files-and-clipboard.md#54-copy-as-a-picture) Copy as PNG (Shift+Alt+C) and as SVG · S · `actionClipboard.tsx`
@@ -152,7 +154,7 @@ The server part of AI exists.
 
 ## Done
 
-882 of 892 recorded cases give the same result as in the old app. They cover the features below and those ticked above, not the pending ones. The other 10 are under [Different on purpose](#different-on-purpose).
+1194 of 1215 recorded cases give the same result as in the old app. They cover the features below and those ticked above, not the pending ones. The other 21 are under [Different on purpose](#different-on-purpose).
 
 **Tools**
 
@@ -160,7 +162,7 @@ The server part of AI exists.
 - [x] Insert an image from a file
 - [x] Keep the tool after drawing (`Q`)
 - [x] All tool shortcuts, letters and numbers
-- [x] Hold Shift, Alt or Space while drawing, moving, resizing, turning and panning
+- [x] Hold Shift, Alt or Space while drawing, moving, resizing, turning and panning; what is dragged follows a key as soon as it is pressed
 
 **Editing**
 
@@ -169,15 +171,20 @@ The server part of AI exists.
 - [x] Group and ungroup; four ways to reorder
 - [x] Labels in shapes and on arrows, with wrapping; sticky notes that fit their text
 - [x] Drag the points of a line or arrow, and bend it; edit them one by one, with Ctrl+Enter, a double click on a line or a button in the panel
+- [x] Close lines into polygons by choosing a background, and break them open again in the panel
 - [x] Frames that hold, move and drop what is in them
 - [x] Arrows that attach to shapes and follow them; sharp, curved and elbow ones, to choose in the panel or with `A`
+- [x] Labels of arrows that can be dragged along them
+- [x] In the menu: whether arrows attach (Ctrl does the opposite), and whether they snap to the middles of sides; both are kept
 - [x] Arrowheads for both ends of an arrow, with a key for most of them
 - [x] Elbow arrows that go around shapes, snap to the middles of sides, and have segments to drag, pin and release
+- [x] Erase by dragging: what will go is faint until the release, Alt (Option on a Mac) spares it again, and a trail follows the pointer
 - [x] Undo and redo
 - [x] Copy, cut and paste elements and plain text
 
 **Look**
 
+- [x] Light and dark theme, or that of the system, for the window and the drawing; the choice is kept
 - [x] Stroke, background and canvas color, with a picker
 - [x] Fill, stroke width and style, sloppiness, edges, opacity
 - [x] The point of a line under the pointer lights up, the cursor shows what a drag would do, and the type of a new arrow shows next to it
@@ -188,7 +195,7 @@ The server part of AI exists.
 
 - [x] Toolbar, hints, properties panel, main menu, zoom and undo buttons
 - [x] Zoom and pan by wheel, pinch and keys
-- [x] Open and save `.xdraw`, open `.excalidraw`, export SVG
+- [x] Open and save `.xdraw`, open `.excalidraw`, export SVG and PNG
 - [x] Autosave on this computer
 - [x] Linux, macOS and Windows builds; only Linux has been run
 
@@ -201,7 +208,10 @@ The server part of AI exists.
   - Dragging the whole line can be undone. In the old app nothing can be undone after that.
   - Clicking the line of an attached arrow leaves it attached. The old app lets go of its end.
   - Escape drops the new point that follows the pointer with Alt. The old app keeps it.
+  - Clicking the label of the arrow does nothing. The old app is left with the points of an arrow that isn't selected.
   - Alt+Shift+click always locks the angle from the last point. In the old app it is the one before that until the pointer moves again.
+- A new arrow is selected even if Ctrl is held at the click that ends it. The old app leaves it unselected.
+- A line whose ends join when it gets a background is saved with its new size. The old app saves the one from before.
 - Every turn of the wheel zooms. The old app loses one right after it zoomed.
 - While resizing and drawing, the guides show at once. In the old app they show one movement of the pointer late.
 - The old app says "Double-click to toggle the arrowhead" over the end of an arrow, but a double click there writes its label. The port does the same, without saying otherwise.

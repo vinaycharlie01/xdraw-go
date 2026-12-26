@@ -114,7 +114,7 @@ func (e *Editor) pullElbow(id string, n end, at geom.Point, k keys, d *pull) {
 	arrow := m[id]
 	holds := e.elbowHolds(m, arrow, n, at, k, d)
 	within := holds[n].mode == inside
-	o := elbow.Options{Dragging: true, Free: k.free, NoMiddles: k.locked, At: func(p geom.Point) *element.Element {
+	o := elbow.Options{Dragging: true, Free: k.free, NoMiddles: !k.snaps(), At: func(p geom.Point) *element.Element {
 		return e.attachableNear(m, p, attachFrom)
 	}}
 	o.Inside[n] = &within
@@ -128,7 +128,7 @@ func (e *Editor) pullElbow(id string, n end, at geom.Point, k keys, d *pull) {
 	if holds[n].to != nil {
 		e.raise(id, holds[n].to)
 	}
-	e.suggest(holds[n].to, at, !k.locked && !within)
+	e.suggest(holds[n].to, at, k.snaps() && !within)
 }
 
 // attachElbow is attach for an elbow arrow.
@@ -144,7 +144,7 @@ func (e *Editor) attachElbow(id string, n end, at geom.Point, k keys, d *pull) {
 		case h.mode == inside:
 			e.bind(id, end(i), m.BindingAt(h.to, onCanvas(m, arrow, arrow.Points[end(i).index(arrow)]), inside))
 		default:
-			e.bind(id, end(i), elbow.Bind(m, arrow, h.to, end(i) == endEnd, e.attachReach(), !k.locked))
+			e.bind(id, end(i), elbow.Bind(m, arrow, h.to, end(i) == endEnd, e.attachReach(), k.snaps()))
 		}
 	}
 	if bound && len(arrow.Points) > 1 {
@@ -222,9 +222,11 @@ func (e *Editor) moving(from geom.Point, index int) gesture {
 				index = now[place].Index
 			}
 		},
-		up: func(geom.Point, Modifiers) {
+		up: func(_ geom.Point, m Modifiers) {
 			if moved {
 				e.route(id, elbow.Change{}, elbow.Options{})
+			} else {
+				e.clicked(from, m)
 			}
 			e.capture()
 		},

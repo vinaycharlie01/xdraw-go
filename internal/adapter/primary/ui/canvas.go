@@ -7,6 +7,7 @@ import (
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
+	"github.com/vinaycharlie01/xdraw-go/internal/domain/color"
 	"github.com/vinaycharlie01/xdraw-go/internal/domain/editor"
 	"github.com/vinaycharlie01/xdraw-go/internal/domain/element"
 	"github.com/vinaycharlie01/xdraw-go/internal/domain/geom"
@@ -22,39 +23,26 @@ const (
 	sideRadius   = 4
 )
 
-var (
-	selectionColor = s.Hex("#6965db")
-	groupColor     = s.Hex("#000000")
-	lockedColor    = s.Hex("#ced4da")
-	boxColor       = s.RGBA(0, 0, 200, 0.04)
-	pointEdge      = s.Hex("#5e5ad8")
-	pointFill      = s.RGBA(255, 255, 255, 0.9)
-	middleFill     = s.RGBA(177, 151, 252, 0.7)
-	attachColor    = s.RGBA(106, 189, 252, 1)
-	sideColor      = s.RGBA(65, 65, 65, 0.5)
-	knobGlow       = s.RGBA(105, 101, 219, 0.4)
-	focusEdge      = s.RGBA(134, 131, 226, 0.6)
-	focusHover     = s.RGBA(134, 131, 226, 0.9)
-	white          = s.Hex("#ffffff")
-	guideColor     = s.Hex("#ff6b6b")
-)
-
 // paint draws the drawing, and what shows the selection over it.
 func (a *App) paint(p *ui.Painter, r ui.Rect) {
 	e, v := a.editor, a.editor.View()
-	p.Fill(r, paint(e.Background(), 1), 0)
+	dark := p.Theme().Dark
+	p.Fill(r, paint(color.Themed(e.Background(), dark), 1), 0)
 	zoom := float32(v.Zoom)
 	from, to := v.Scene(geom.Point{}), v.Scene(geom.Point{float64(r.W), float64(r.H)})
 	p.Transform(ui.Matrix{A: zoom, D: zoom, X: float32(v.Scroll[0]) * zoom, Y: float32(v.Scroll[1]) * zoom}, func() {
-		a.painter.elements(p, e.Elements(), e.Files(), v.Zoom, element.Bounds{from[0], from[1], to[0], to[1]}, func(id string) float64 {
-			if e.Erasing(id) {
-				return erased
+		a.painter.elements(p, e.Elements(), e.Files(), v.Zoom, element.Bounds{from[0], from[1], to[0], to[1]}, func(el *element.Element) float64 {
+			if e.Erasing(el) {
+				return faint
 			}
 			return 1
 		})
 	})
 	a.attachment(p)
 	a.selection(p)
+	if at, ok := a.tipLit(); ok {
+		a.lights(p, at)
+	}
 	a.guides(p)
 	if b := e.Box(); b != nil {
 		from, to := v.Pixel(geom.Point{b[0], b[1]}), v.Pixel(geom.Point{b[2], b[3]})
@@ -266,13 +254,13 @@ func (a *App) selection(p *ui.Painter) {
 		q := v.Pixel(h.Center)
 		const half = editor.HandleSize / 2
 		if h.Side == editor.Rotation {
-			dot(p, q, half, white, selectionColor)
+			dot(p, q, half, knobFill, selectionColor)
 			continue
 		}
 		p.Transform(ui.Rotation(float32(h.Angle*degrees)).Then(ui.Translation(float32(q[0]), float32(q[1]))), func() {
 			// the line lies half outside of the square
 			p.Fill(rect(-half-0.5, -half-0.5, editor.HandleSize+1, editor.HandleSize+1), selectionColor, handleRadius+0.5)
-			p.Fill(rect(-half+0.5, -half+0.5, editor.HandleSize-1, editor.HandleSize-1), white, handleRadius-0.5)
+			p.Fill(rect(-half+0.5, -half+0.5, editor.HandleSize-1, editor.HandleSize-1), knobFill, handleRadius-0.5)
 		})
 	}
 }
@@ -286,7 +274,7 @@ func (a *App) points(p *ui.Painter) {
 	last := len(points) - 1
 	for i, at := range points {
 		radius, chosen := float32(pointRadius), slices.Contains(picked, i)
-		polygon := edited != nil && edited.Polygon && i == last
+		polygon := e.Selection()[0].Polygon && i == last // the ends are one
 		if edited != nil {
 			radius = editor.PointSize
 			chosen = chosen || polygon && slices.Contains(picked, 0)
@@ -324,9 +312,21 @@ func (a *App) glow(p *ui.Painter) {
 				return
 			}
 		}
-		q := a.editor.View().Pixel(at)
-		p.FillPath(new(ui.Path).Circle(float32(q[0]), float32(q[1]), editor.PointSize), knobGlow)
+		a.lights(p, at)
 	}
+}
+
+func (a *App) lights(p *ui.Painter, at geom.Point) {
+	q := a.editor.View().Pixel(at)
+	p.FillPath(new(ui.Path).Circle(float32(q[0]), float32(q[1]), editor.PointSize), knobGlow)
+}
+
+// tipLit is the end of an arrow under the pointer that a click writes at.
+func (a *App) tipLit() (geom.Point, bool) {
+	if !a.over {
+		return geom.Point{}, false
+	}
+	return a.editor.TipAt(a.at, a.mods)
 }
 
 // focuses shows where the selected arrow points at.

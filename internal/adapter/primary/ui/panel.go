@@ -37,8 +37,8 @@ var (
 
 // sections are the parts of the panel.
 type sections struct {
-	stroke, background, fill, width, dash, rough, edges, arrows, text, align, opacity, selected, many, grouped bool
-	line                                                                                                       string // names the button that edits the points of a line, or ""
+	stroke, background, fill, width, dash, rough, edges, arrows, text, align, opacity, selected, many, grouped, polygon bool
+	line                                                                                                                string // names the button that edits the points of a line, or ""
 }
 
 // look is what the panel shows. The opacity isn't in it, as the panel would be
@@ -90,6 +90,7 @@ func sectionsOf(e *editor.Editor) sections {
 			p.line = "labels.lineEditor.editArrow"
 		}
 	}
+	p.polygon = e.CanBreakPolygon()
 	p.rough = p.dash
 	p.align = any("text") || labels
 	p.fill = p.background && !any("stickynote") && !color.IsTransparent(e.Style().Background)
@@ -101,9 +102,6 @@ func (a *App) panel() {
 		a.tick.Get()
 		l := look{sections: sectionsOf(a.editor), style: a.editor.Style(), arrow: a.editor.ArrowType()}
 		l.style.Opacity = 0
-		if a.editor.Pressed() { // nothing in the way while drawing
-			return look{}
-		}
 		l.heads[0], l.heads[1] = a.editor.Arrowheads()
 		if open := a.menu.Get(); pickers[open] {
 			l.open = open
@@ -111,11 +109,12 @@ func (a *App) panel() {
 		return l
 	}, func(l look) {
 		if !l.opacity && !l.selected {
+			a.scrolled = ui.NewScrollState() // the next one starts at its top
 			return
 		}
 		most := func() float32 { return a.context.Size().Get().Height - panelTop - panelBottom }
 		ui.Column().Label("Selected shape actions").Style(islandLook, s.Left(panelLeft), s.Top(panelTop), s.Width(panelWidth), s.MaxHeight(most),
-			s.Overflow(s.Scroll), s.Padding(panelPadding), s.Gap(12), s.FontSize(12)).Children(func() { a.sections(l) })
+			s.Overflow(s.Scroll), s.Padding(panelPadding), s.Gap(12), s.FontSize(12)).TrackScroll(a.scrolled).Children(func() { a.sections(l) })
 		a.picker(l)
 	})
 }
@@ -149,6 +148,15 @@ func pick[T comparable](a *App, name string, now T, set func(*editor.Editor, T),
 				a.square(button{icon: c.icon, label: c.label, on: c.value == now, click: a.act(func(e *editor.Editor) { set(e, c.value) })})
 			}
 		})
+	})
+}
+
+// restyle changes the style of what is selected, and of what is drawn next.
+func (a *App) restyle(change func(*editor.Style)) func() {
+	return a.act(func(e *editor.Editor) {
+		next := e.Style()
+		change(&next)
+		e.Restyle(next)
 	})
 }
 
@@ -196,9 +204,17 @@ func (a *App) sections(l look) {
 			choice[float64]{"rough-cartoonist", say("labels.cartoonist"), element.Cartoonist})
 	}
 	if l.edges {
-		choices(a, say("labels.edges"), now.Round, func(n *editor.Style, v bool) { n.Round = v },
-			choice[bool]{"edge-sharp", say("labels.sharp"), false},
-			choice[bool]{"edge-round", say("labels.round"), true})
+		section(say("labels.edges"), func() {
+			row(func() {
+				for _, c := range []choice[bool]{{"edge-sharp", say("labels.sharp"), false}, {"edge-round", say("labels.round"), true}} {
+					a.square(button{icon: c.icon, label: c.label, on: c.value == now.Round, click: a.restyle(func(n *editor.Style) { n.Round = c.value })})
+				}
+				if l.polygon {
+					ui.Box().Style(s.Grow(1))
+					a.square(button{icon: "polygon", label: say("labels.polygon.breakPolygon"), on: true, click: a.act((*editor.Editor).BreakPolygon)})
+				}
+			})
+		})
 	}
 	if l.arrows {
 		pick(a, say("labels.arrowtypes"), l.arrow, (*editor.Editor).SetArrowType,
@@ -267,6 +283,7 @@ func (a *App) press(key string, m editor.Modifiers) func() {
 // The menus that can be open, one at a time.
 const (
 	mainMenu, extraMenu            = "main", "extra"
+	exportMenu, largeMenu          = "export", "large"
 	strokePicker, backgroundPicker = "stroke", "background"
 	startPicker, endPicker         = "arrowhead_start", "arrowhead_end"
 )
@@ -289,11 +306,7 @@ func (a *App) colors(name, picker, now string, picks []string, set func(*editor.
 	section(name, func() {
 		ui.Box().Style(s.Height(pickHeight), s.Shrink(0)).Children(func() {
 			for i, c := range picks {
-				swatch(name+" "+c, c, float32(pickStep*i), 2, pickSize, c == now, a.act(func(e *editor.Editor) {
-					next := e.Style()
-					set(&next, c)
-					e.Restyle(next)
-				}))
+				swatch(name+" "+c, c, float32(pickStep*i), 2, pickSize, c == now, a.restyle(func(n *editor.Style) { set(n, c) }))
 			}
 			divider(137, 5, 16)
 			swatch(name, now, 145, 0, pickHeight, false, func() { a.toggle(picker) })
@@ -312,13 +325,13 @@ func swatch(label, css string, x, y, size float32, on bool, click func()) {
 			if color.IsTransparent(css) {
 				checkers(p, inner, radius)
 			} else {
-				p.Fill(inner, paint(css, 1), radius)
+				p.Fill(inner, paint(color.Themed(css, p.Theme().Dark), 1), radius)
 			}
 			if !color.IsDark(css, faint) || color.IsTransparent(css) {
-				p.Border(inner, s.RGBA(0, 0, 0, 0.08), 1, radius)
+				p.Border(inner, swatchEdge, 1, radius)
 			}
 			if on {
-				p.Border(r, s.Hex("#4a47b1"), 1, radius+ring)
+				p.Border(r, swatchRing, 1, radius+ring)
 			}
 		})
 }
@@ -330,7 +343,7 @@ func checkers(p *ui.Painter, r ui.Rect, radius float32) {
 		for i := range 3 {
 			for j := range 3 {
 				if (i+j)%2 == 0 {
-					p.Fill(ui.Rect{X: r.X + float32(i)*half, Y: r.Y + float32(j)*half, W: half, H: half}, s.Hex("#e9e9e9"), 0)
+					p.Fill(ui.Rect{X: r.X + float32(i)*half, Y: r.Y + float32(j)*half, W: half, H: half}, checker, 0)
 				}
 			}
 		}
@@ -384,9 +397,9 @@ func (a *App) opacity(name string) {
 			Draw(func(p *ui.Painter, r ui.Rect) {
 				middle := r.Y + r.H/2
 				x := r.X + float32(a.editor.Style().Opacity/100)*(r.W-knob)
-				p.Fill(ui.Rect{X: r.X, Y: middle - line/2, W: r.W, H: line}, surface, line/2)
-				p.Fill(ui.Rect{X: r.X, Y: middle - line/2, W: x - r.X + knob/2, H: line}, s.Hex("#cdc9ff"), line/2)
-				p.Fill(ui.Rect{X: x, Y: middle - knob/2, W: knob, H: knob}, s.Hex("#3d3d3d"), knob/2)
+				p.Fill(ui.Rect{X: r.X, Y: middle - line/2, W: r.W, H: line}, buttonFill, line/2)
+				p.Fill(ui.Rect{X: r.X, Y: middle - line/2, W: x - r.X + knob/2, H: line}, sliderFill, line/2)
+				p.Fill(ui.Rect{X: x, Y: middle - knob/2, W: knob, H: knob}, sliderKnob, knob/2)
 			}).
 			OnPointer(func(v ui.PointerEvent) {
 				if v.Kind == ui.PointerPress || v.Kind == ui.PointerMove {

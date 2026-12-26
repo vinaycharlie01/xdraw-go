@@ -63,9 +63,10 @@ func (e *Editor) Load(data []byte) error {
 			doc.rest = append(doc.rest, raw)
 		}
 	}
-	size, snapping := e.size, e.snapping
+	was := *e
 	*e = *New(e.source, e.measurer)
-	e.size, e.document, e.background, e.snapping = size, doc, read.Background, snapping
+	e.size, e.document, e.background = was.size, doc, read.Background
+	e.snapping, e.binding, e.midpoints = was.snapping, was.binding, was.midpoints
 	e.now.elements = read.Elements
 	for _, el := range read.Elements { // they are sorted by these
 		if el.Index == nil {
@@ -98,6 +99,11 @@ func (e *Editor) restoreView(state map[string]json.RawMessage) {
 		return state[name] != nil && json.Unmarshal(state[name], into) == nil
 	}
 	read(snappingState, &e.snapping)
+	read(midpointState, &e.midpoints)
+	var binding string
+	if read(bindingState, &binding) && (binding == bindingOn || binding == bindingOff) {
+		e.binding = binding == bindingOn
+	}
 	if read("scrollX", &x) && read("scrollY", &y) {
 		e.view.Scroll = geom.Point{x, y}
 	}
@@ -167,14 +173,26 @@ func (d *document) element(el *element.Element) (map[string]json.RawMessage, err
 	return out, nil
 }
 
-// snappingState is the setting in the appState of a drawing that is kept.
-const snappingState = "objectsSnapModeEnabled"
+// These are the settings in the appState of a drawing that is kept.
+const (
+	snappingState = "objectsSnapModeEnabled"
+	midpointState = "isMidpointSnappingEnabled"
+	bindingState  = "bindingPreference"
+
+	bindingOn, bindingOff = "enabled", "disabled"
+)
 
 // Save returns the drawing as a file, without the settings of the editor.
 func (e *Editor) Save() ([]byte, error) { return e.save(nil) }
 
 // Keep returns the drawing with the settings, to go on with it later.
-func (e *Editor) Keep() ([]byte, error) { return e.save(map[string]any{snappingState: e.snapping}) }
+func (e *Editor) Keep() ([]byte, error) {
+	binding := bindingOff
+	if e.binding {
+		binding = bindingOn
+	}
+	return e.save(map[string]any{snappingState: e.snapping, midpointState: e.midpoints, bindingState: binding})
+}
 
 func (e *Editor) save(settings map[string]any) ([]byte, error) {
 	elements := make([]any, 0, len(e.now.elements)+len(e.document.rest))
@@ -198,7 +216,9 @@ func (e *Editor) save(settings map[string]any) ([]byte, error) {
 	for name, value := range e.document.state {
 		state[name] = value
 	}
-	delete(state, snappingState)
+	for _, name := range [3]string{snappingState, midpointState, bindingState} {
+		delete(state, name)
+	}
 	maps.Copy(state, settings)
 	state["scrollX"], state["scrollY"] = e.view.Scroll[0], e.view.Scroll[1]
 	state["zoom"] = map[string]float64{"value": e.view.Zoom}

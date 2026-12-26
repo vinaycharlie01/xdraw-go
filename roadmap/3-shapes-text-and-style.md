@@ -20,7 +20,6 @@ Prompts for the pending tasks of this phase of the [roadmap](../ROADMAP.md). Cop
 - [3.16 Links](#316-links)
 - [3.17 Flowcharts from the keyboard](#317-flowcharts-from-the-keyboard)
 - [3.18 Laser pointer](#318-laser-pointer)
-- [3.19 Trail of the eraser](#319-trail-of-the-eraser)
 - [3.20 Text tool](#320-text-tool)
 
 ## 3.1 Font picker
@@ -824,7 +823,7 @@ OLD TESTS, for more cases
 - frontend/packages/xdraw/tests/laser.test.tsx
 
 WHERE IT GOES
-- The outline is `backend/internal/domain/laser` already. The times and the fading are rules and go there. `backend/internal/adapter/primary/ui/canvas.go` asks for new frames only while a trail is visible.
+- The outline is `backend/internal/domain/laser` already. `trail.go` there is the trail of the eraser, which fades in the same way with other numbers, and `ui/eraser.go` draws it on a layer of its own. The times and the fading are rules and go there. `backend/internal/adapter/primary/ui/canvas.go` asks for new frames only while a trail is visible.
 
 WHAT TO TEST
 - a drag with the tool on an empty canvas and over shapes: nothing changes
@@ -832,48 +831,6 @@ WHAT TO TEST
 
 TAKE CARE
 - Look up the decay in time and in length in `laserTrails.ts`, and test it with a clock that the test moves.
-
-DONE WHEN
-- The app does all of the above, and looks like the old app.
-- What can be recorded is in cases.json and passes on the editor and in the window. The rest has tables of tests.
-- `task check` passes, with no test removed, skipped or weakened.
-- ROADMAP.md and this prompt are updated in the same commit, as roadmap/README.md says.
-Then tell what you did, what you checked and how, and what is still different.
-```
-
-## 3.19 Trail of the eraser
-
-```text
-You work on Xdraw, a whiteboard app that is ported from TypeScript to Go. You are in its repository.
-Do task 3.19 of ROADMAP.md, "Trail of the eraser", completely, and no other task.
-
-First read CLAUDE.md, backend/README.md and roadmap/README.md, and follow them. They say how to run the old app, record its behavior, and check your work. The old app decides: if this prompt and its source disagree, follow the source, and say so at the end.
-
-GOAL
-The eraser leaves a short trail.
-
-WHAT IT DOES
-- While erasing, a grey trail follows the pointer and fades quickly.
-- What will be deleted is faint, and Alt brings it back (`hints.eraserRevert`): check that this is as in the source.
-
-OLD SOURCE, at commit bab6b59
-- frontend/packages/xdraw/eraser/index.ts
-- frontend/packages/xdraw/animatedTrail.ts
-
-WHERE IT GOES
-- The same helper as for the laser (task 3.18), with other numbers.
-
-WHAT TO TEST
-- erase quickly over thin lines, with few moves of the pointer
-- over a shape without a background: only its edge counts
-- over a group, a frame and a locked element
-- with Alt
-
-TAKE CARE
-- Between two moves of the pointer the segment counts, not only its ends: the cases show if the port does that.
-
-OTHER TASKS
-It builds on: 3.18 for the fading trail. Check in ROADMAP.md what is done.
 
 DONE WHEN
 - The app does all of the above, and looks like the old app.
@@ -917,7 +874,7 @@ WHAT TO TEST
 - a drag that starts on a shape
 
 OTHER TASKS
-It builds on: 1.8 for the ends of arrows. Check in ROADMAP.md what is done.
+It builds on 1.8, which is done: `editor/tip.go` has the ends of arrows, with the highlight, the cursor and the drag for a width, and `clickText` in `editor/text.go` decides what a click does. What is left is dragging a text that is on its own, the outline of a text or shape under the pointer, and the cursor there. A click on a text or label that is there already should also put the caret where it was clicked; now it goes to the end.
 
 DONE WHEN
 - The app does all of the above, and looks like the old app.

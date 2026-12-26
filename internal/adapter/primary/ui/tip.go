@@ -93,9 +93,9 @@ func (a *App) tooltip() {
 			return 1
 		}, ui.Animation{Duration: tipFades})
 		ui.Box().PassThrough(true).Label("cursor hint").Style(s.Position(s.Absolute), s.Left(place(0)), s.Top(place(1)), s.Width(size), s.Height(size),
-			s.Padding(tipPadding), s.Background(s.Hex("#232329")), s.Radius(6), islandShade, s.Opacity(seen.Get)).
+			s.Padding(tipPadding), s.Background(tipFill), s.Radius(6), islandShade, s.Opacity(seen.Get)).
 			Children(func() {
-				ui.Icon(icons[icon]).Style(s.Width(iconSize), s.Height(iconSize), s.TextColor(s.Hex("#e3e3e8")))
+				ui.Icon(icons[icon]).Style(s.Width(iconSize), s.Height(iconSize), s.TextColor(tipInk))
 			})
 	})
 }

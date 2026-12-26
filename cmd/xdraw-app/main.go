@@ -18,6 +18,7 @@ import (
 	"github.com/vinaycharlie01/xdraw-go/internal/adapter/secondary/disk"
 	"github.com/vinaycharlie01/xdraw-go/internal/adapter/secondary/fonts"
 	fontfiles "github.com/vinaycharlie01/xdraw-go/internal/adapter/secondary/fonts/files"
+	"github.com/vinaycharlie01/xdraw-go/internal/adapter/secondary/raster"
 	"github.com/vinaycharlie01/xdraw-go/internal/domain/editor"
 	"github.com/vinaycharlie01/xdraw-go/internal/domain/locale"
 	"github.com/vinaycharlie01/xdraw-go/internal/service"
@@ -61,10 +62,11 @@ func run(folder string) (err error) {
 	}
 	app, err := ui.New(ui.Config{
 		Texts: texts, Fonts: typesetter, Desk: service.NewDesk(blobs), Chooser: dialogs.New(),
-		Exporter: service.NewExporter(typesetter, time.Now),
-		Source:   source(),
-		Mac:      runtime.GOOS == "darwin",
-		Later:    func(d time.Duration, fn func()) { time.AfterFunc(d, func() { mygo.RunOnMain(fn) }) },
+		Exporter:   service.NewExporter(typesetter, raster.New(typesetter), time.Now),
+		Source:     source(),
+		Mac:        runtime.GOOS == "darwin",
+		Appearance: func(theme string) { mygo.Theme.SetSource(mygo.ThemeSource(theme)) },
+		Later:      func(d time.Duration, fn func()) { time.AfterFunc(d, func() { mygo.RunOnMain(fn) }) },
 	})
 	if err != nil {
 		return err

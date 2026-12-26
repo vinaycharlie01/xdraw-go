@@ -2,7 +2,6 @@
 
 Prompts for the pending tasks of this phase of the [roadmap](../ROADMAP.md). Copy one into an AI that works in this repository. How they are used, and what all have in common, is in the [README](README.md).
 
-- [5.1 Export PNG](#51-export-png)
 - [5.2 Export dialog](#52-export-dialog)
 - [5.3 Open a picture with its drawing](#53-open-a-picture-with-its-drawing)
 - [5.4 Copy as a picture](#54-copy-as-a-picture)
@@ -13,51 +12,6 @@ Prompts for the pending tasks of this phase of the [roadmap](../ROADMAP.md). Cop
 - [5.9 Only used characters of fonts](#59-only-used-characters-of-fonts)
 - [5.10 All kinds of images](#510-all-kinds-of-images)
 - [5.11 Keep the style](#511-keep-the-style)
-
-## 5.1 Export PNG
-
-```text
-You work on Xdraw, a whiteboard app that is ported from TypeScript to Go. You are in its repository.
-Do task 5.1 of ROADMAP.md, "Export PNG", completely, and no other task.
-
-First read CLAUDE.md, backend/README.md and roadmap/README.md, and follow them. They say how to run the old app, record its behavior, and check your work. The old app decides: if this prompt and its source disagree, follow the source, and say so at the end.
-
-GOAL
-A person saves the drawing as a PNG.
-
-WHAT IT DOES
-- The size is that of the drawing with a padding of 10, times 1, 2 or 3.
-- A picture of more than 1,000,000,000 pixels is asked about first, and offered at 1x (`imageExportDialog.largePng`).
-- The drawing is in the file if chosen (task 5.2), in the same `tEXt` chunk as before, so that the old app opens it too.
-- The command `xdraw` can write PNG too.
-
-OLD SOURCE, at commit bab6b59
-- frontend/packages/xdraw/scene/export.ts
-- frontend/packages/xdraw/scene/tiledPng.ts
-- frontend/packages/xdraw/data/image.ts
-- frontend/packages/xdraw/data/encode.ts
-- frontend/packages/xdraw/components/PngExportButton.tsx
-
-OLD TESTS, for more cases
-- frontend/packages/xdraw/tests/export.test.tsx
-
-WHERE IT GOES
-- `backend/internal/service/export.go` has the use case for SVG: add PNG beside it, with an outgoing port for drawing pixels. First see whether mygo can draw the canvas off the screen, as `backend/internal/adapter/primary/ui/ui_test.go` does for its pictures.
-- The chunk is a rule about bytes: `backend/internal/domain/drawing`.
-
-WHAT TO TEST
-- No steps to record. Compare the pixels with a PNG of the old app for each type of element, with a small tolerance. Test the chunk by reading files of the old app.
-
-TAKE CARE
-- Large pictures need much memory: draw them in stripes, and write each one before the next.
-
-DONE WHEN
-- The app does all of the above, and looks like the old app.
-- What can be recorded is in cases.json and passes on the editor and in the window. The rest has tables of tests.
-- `task check` passes, with no test removed, skipped or weakened.
-- ROADMAP.md and this prompt are updated in the same commit, as roadmap/README.md says.
-Then tell what you did, what you checked and how, and what is still different.
-```
 
 ## 5.2 Export dialog
 
@@ -84,7 +38,7 @@ OLD TESTS, for more cases
 - frontend/packages/xdraw/tests/export.test.tsx
 
 WHERE IT GOES
-- A dialog as of task 4.9 in a new file `backend/internal/adapter/primary/ui/export.go`. The options are those of `backend/internal/domain/export`.
+- A dialog as of task 4.9 in `backend/internal/adapter/primary/ui/export.go`, in place of the menu there. It has the scale, the drawing in a PNG, the question about very large ones and the export beside the window's thread already. The drawing in an SVG is missing. The options are those of `backend/internal/domain/export`.
 
 WHAT TO TEST
 - No steps to record. Test in a table which options each setting gives, and take a picture for `TestLook`.
@@ -407,6 +361,7 @@ WHAT IT DOES
 - SVG, PNG, JPEG, GIF, WebP, BMP, ICO and AVIF. Today only PNG, JPEG and GIF work.
 - Images larger than 1440 pixels on a side are made smaller. Files over 4 MiB after that are refused with `errors.fileTooBig`, unknown ones with `errors.unsupportedFileType`.
 - SVG stays SVG in the file, and is cleaned first.
+- In the dark theme SVG images are drawn inverted, as `renderElement.ts` does and the export already has it. Other images are not. `painter.dark` in `ui/draw.go` says which theme it is.
 - The id of an image is the SHA-1 of its content, as before, so that the same one is kept once.
 
 OLD SOURCE, at commit bab6b59

@@ -2,6 +2,7 @@
 package service
 
 import (
+	"cmp"
 	"context"
 	"crypto/rand"
 	"fmt"
@@ -14,15 +15,17 @@ import (
 
 // Exporter implements port.Exporter.
 type Exporter struct {
-	fonts port.Fonts
-	now   func() time.Time
+	fonts  port.Fonts
+	pixels port.Rasterizer
+	now    func() time.Time
 }
 
 var _ port.Exporter = (*Exporter)(nil)
 
-// NewExporter returns an exporter that uses the fonts, and now for the date.
-func NewExporter(fonts port.Fonts, now func() time.Time) *Exporter {
-	return &Exporter{fonts: fonts, now: now}
+// NewExporter returns an exporter that uses the fonts, pixels for PNG images,
+// and now for the date.
+func NewExporter(fonts port.Fonts, pixels port.Rasterizer, now func() time.Time) *Exporter {
+	return &Exporter{fonts: fonts, pixels: pixels, now: now}
 }
 
 // SVG draws an .xdraw file.
@@ -51,4 +54,24 @@ func (s *Exporter) SVG(ctx context.Context, file []byte, r port.ExportRequest) (
 		return svg, &port.Incomplete{Err: err}
 	}
 	return svg, nil
+}
+
+// PNG draws an .xdraw file as pixels.
+func (s *Exporter) PNG(ctx context.Context, file []byte, r port.ExportRequest) ([]byte, error) {
+	r.NoFonts = true // the letters are drawn
+	svg, err := s.SVG(ctx, file, r)
+	if svg == "" {
+		return nil, err
+	}
+	data, missing := s.pixels.PNG(ctx, svg, r.Large)
+	if data == nil {
+		return nil, fmt.Errorf("export: %w", missing)
+	}
+	if r.Embed {
+		var failed error
+		if data, failed = drawing.Embed(data, file); failed != nil {
+			return nil, fmt.Errorf("export: %w", failed)
+		}
+	}
+	return data, cmp.Or(err, missing)
 }

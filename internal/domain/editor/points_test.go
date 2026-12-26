@@ -34,9 +34,9 @@ func TestPoints(t *testing.T) {
 		{"click the line of a bound arrow", bound, []string{"drag 549,420 560,360 560,340", "tap 460,334"}, nil, 0, true, true},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
-			e, at := newEditor(nil), geom.Point{}
+			e, h := newEditor(nil), hand{}
 			for _, step := range append(slices.Clone(tt.start), tt.steps...) {
-				play(t, e, step, &at)
+				play(t, e, step, &h)
 			}
 			if got := e.Edited() != nil; got != tt.editing {
 				t.Errorf("editing is %v, want %v", got, tt.editing)
@@ -76,9 +76,9 @@ func TestCanEditPoints(t *testing.T) {
 		{"edited already", []string{"key l", "drag 300,300 400,350 500,400", "key Enter"}, false},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
-			e, at := newEditor(nil), geom.Point{}
+			e, h := newEditor(nil), hand{}
 			for _, step := range tt.steps {
-				play(t, e, step, &at)
+				play(t, e, step, &h)
 			}
 			if got := e.CanEditPoints(); got != tt.want {
 				t.Errorf("got %v", got)

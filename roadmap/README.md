@@ -20,7 +20,6 @@ To go on until you stop it, replace the last line with: `When the task is done a
 
 | Phase | Prompts |
 | --- | --- |
-| 1 | [Arrows and lines](1-arrows-and-lines.md) |
 | 2 | [Selecting and arranging](2-selecting-and-arranging.md) |
 | 3 | [Shapes, text and style](3-shapes-text-and-style.md) |
 | 4 | [Look of the app](4-look-of-the-app.md) |
@@ -76,15 +75,19 @@ Add rows at the end of the file **in `../xdraw-old`**, with an empty result:
 | --- | --- |
 | `click rectangle` | Clicks a tool of the toolbar, or `lock` |
 | `choose sharp-arrow` | Clicks what has this `data-testid`, such as a button of the panel |
+| `choose break-polygon` | Breaks the selected polygons with the button of the panel, which has no `data-testid` |
+| `choose arrowBinding`, `choose midpointSnapping` | Switches a setting in the menu of the canvas |
 | `choose arrowhead_end circle` | Opens the picker of an end of an arrow, picks an arrowhead or `none`, and closes it. The other end is `arrowhead_start` |
 | `key a`, `key Enter` | Presses and releases a key, named as in `KeyboardEvent.key` |
 | `type hello` | Types a text |
 | `hold`, `release` | Holds and releases the space key |
+| `hold shift`, `release shift` | Presses `shift`, `ctrl` or `alt` on its own, and lets go of it. It stays held for the steps in between |
 | `tap 300,300` | Clicks at a point of the window |
 | `double 300,300` | Double clicks |
 | `move 300,300` | Moves the pointer |
 | `drag 300,300 350,320 400,380` | Presses at the first point, goes through the others, releases at the last |
 | `press 300,300 350,320`, `drop 400,380` | A drag in two parts, to do something in between: `press` doesn't release, `drop` goes on and does |
+| `let go` | Releases the button where the pointer is |
 | `wheel 640,400 0,100` | Turns the wheel at a point |
 
 `shift+`, `ctrl+` and `alt+` in front of a step of the mouse hold these keys, such as `shift+drag 300,300 400,350`. To press one in the middle of a drag, write `press 300,300 350,320` and then `ctrl+drop 400,380`. With another key it is `ctrl a` or `ctrl+shift z`, without `key`. The window is 1280 by 800, and the pointer ends at 640, 720. Look at the rows that are there for examples.
@@ -163,7 +166,7 @@ In the same commit as the feature:
 
 1. In `ROADMAP.md`, turn `- [ ] [**1.5**](…)` into `- [x] **1.5**`.
 2. Change the counts there: the number of pending features at the top, the row of the phase, and the total.
-3. Delete the prompt of the task here, with its line in the list at the top of the file.
+3. Delete the prompt of the task here, with its line in the list at the top of the file. With the last one of a phase the file goes too.
 4. If shortcuts, commands or folders changed, change `README.md` or `backend/README.md` too.
 
 Write a commit message that says what one can do now. Then report: what you did, how many cases were recorded and pass, what you compared by eye, and what is still different.

@@ -155,7 +155,7 @@ func (e *Editor) Points() (points, middles []geom.Point) {
 
 // handling starts dragging a point or handle, if there is one at a place.
 func (e *Editor) handling(p geom.Point, m Modifiers) (gesture, bool) {
-	if g, ok := e.focusing(p); ok && !m.Ctrl {
+	if g, ok := e.focusing(p); ok {
 		return g, true
 	}
 	if k, ok := e.knobAt(p); ok {
@@ -166,7 +166,7 @@ func (e *Editor) handling(p geom.Point, m Modifiers) (gesture, bool) {
 	}
 	switch side := e.HandleAt(e.view.Pixel(p)); side {
 	case "":
-		return gesture{}, false
+		return e.sliding(p, m)
 	case Rotation:
 		return e.turning(), true
 	default:
@@ -263,6 +263,7 @@ func (e *Editor) bending(from geom.Point, i int, insert bool) gesture {
 		return onCanvas(now, el, lockedNear(pivot, onLine(now, el, p), math.Atan2(first[1], first[0])))
 	}
 	return gesture{
+		heeds: true,
 		move: func(at geom.Point, m Modifiers) {
 			p := e.view.Scene(at)
 			if !moved && geom.Distance(p, from)*e.view.Zoom < quickDrag {
@@ -270,7 +271,7 @@ func (e *Editor) bending(from geom.Point, i int, insert bool) gesture {
 			}
 			moved = true
 			if ending != nil {
-				e.pullEnd(was.ID, *ending, aim(p, m), p, keysOf(m), &pulling)
+				e.pullEnd(was.ID, *ending, aim(p, m), p, e.keysOf(m), &pulling)
 				return
 			}
 			points := slices.Clone(was.Points)
@@ -296,8 +297,11 @@ func (e *Editor) bending(from geom.Point, i int, insert bool) gesture {
 			e.relabel(was.ID)
 		},
 		up: func(at geom.Point, m Modifiers) {
-			if moved && ending != nil {
-				e.drop(was.ID, *ending, aim(e.view.Scene(at), m), e.view.Scene(at), keysOf(m), &pulling)
+			switch {
+			case !moved:
+				e.clicked(from, m)
+			case ending != nil:
+				e.drop(was.ID, *ending, aim(e.view.Scene(at), m), e.view.Scene(at), e.keysOf(m), &pulling)
 			}
 			e.near = nil
 			e.capture()
@@ -311,7 +315,9 @@ func (e *Editor) turning() gesture {
 	center, before, ids := b.box.Center(), e.byID(), e.moved(e.now.elements)
 	single := len(e.now.selected) == 1
 	return gesture{
+		heeds: true,
 		move: func(at geom.Point, m Modifiers) {
+			e.dragging = true
 			p := e.view.Scene(at)
 			angle := 5*math.Pi/2 + math.Atan2(p[1]-center[1], p[0]-center[0])
 			if m.Shift {
@@ -380,7 +386,9 @@ func (e *Editor) resizing(from geom.Point, side Side) gesture {
 		}
 	}
 	return gesture{
+		heeds: true,
 		move: func(at geom.Point, m Modifiers) {
+			e.dragging = true
 			p := e.view.Scene(at)
 			p = p.Translate(e.snapSide(selected, side, geom.VectorFrom(p, from), m)).Rotate(center, -b.angle)
 			p = geom.Point{p[0] - off[0], p[1] - off[1]}

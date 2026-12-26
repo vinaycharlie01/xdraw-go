@@ -20,6 +20,7 @@ import (
 
 	"github.com/vinaycharlie01/xdraw-go/internal/adapter/secondary/fonts"
 	"github.com/vinaycharlie01/xdraw-go/internal/adapter/secondary/fonts/files"
+	"github.com/vinaycharlie01/xdraw-go/internal/adapter/secondary/raster"
 	"github.com/vinaycharlie01/xdraw-go/internal/domain/editor"
 	"github.com/vinaycharlie01/xdraw-go/internal/domain/editor/editortest"
 	"github.com/vinaycharlie01/xdraw-go/internal/domain/element"
@@ -31,7 +32,10 @@ import (
 )
 
 // desk keeps a drawing in memory.
-type desk struct{ data []byte }
+type desk struct {
+	data     []byte
+	settings map[string]string
+}
 
 func (d *desk) Drawing(context.Context) ([]byte, error) {
 	if d.data == nil {
@@ -42,6 +46,22 @@ func (d *desk) Drawing(context.Context) ([]byte, error) {
 
 func (d *desk) SaveDrawing(_ context.Context, data []byte) error {
 	d.data = data
+	return nil
+}
+
+func (d *desk) Setting(_ context.Context, name string) (string, error) {
+	value, ok := d.settings[name]
+	if !ok {
+		return "", port.ErrNotFound
+	}
+	return value, nil
+}
+
+func (d *desk) SaveSetting(_ context.Context, name, value string) error {
+	if d.settings == nil {
+		d.settings = map[string]string{}
+	}
+	d.settings[name] = value
 	return nil
 }
 
@@ -70,6 +90,8 @@ type window struct {
 	desk    *desk
 	chooser *chooser
 	end     geom.Point // where the last step left the pointer
+	kept    editor.Modifiers
+	clock   *time.Duration // how far the time goes on whenever it is asked for
 }
 
 func typesetter(t *testing.T) *fonts.Fonts {
@@ -87,21 +109,21 @@ func open(t *testing.T, f *fonts.Fonts, d *desk) *window {
 	if err != nil {
 		t.Fatal(err)
 	}
-	n, now := 0, time.Unix(1_700_000_000, 0)
+	n, now, step := 0, time.Unix(1_700_000_000, 0), 40*time.Millisecond
 	c := &chooser{saved: map[string][]byte{}}
 	a, err := New(Config{
 		Texts: texts, Fonts: f, Desk: d, Chooser: c,
-		Exporter: service.NewExporter(f, func() time.Time { return now }),
+		Exporter: service.NewExporter(f, raster.New(f), func() time.Time { return now }),
 		Source: editor.Source{
 			ID:     func() string { n++; return "id" + strconv.Itoa(n) },
 			Random: func() float64 { n++; return float64(n) },
-			Now:    func() time.Time { now = now.Add(40 * time.Millisecond); return now },
+			Now:    func() time.Time { now = now.Add(step); return now },
 		},
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
-	w := &window{Tester: ui.NewTester(a.View, editortest.Width, editortest.Height), app: a, desk: d, chooser: c}
+	w := &window{Tester: ui.NewTester(a.View, editortest.Width, editortest.Height), app: a, desk: d, chooser: c, clock: &step}
 	t.Cleanup(w.Close)
 	return w
 }
@@ -154,8 +176,12 @@ func (w *window) label(t *testing.T, name string) string {
 
 // panel are the labels of the buttons of the panel, by their names in the cases.
 var panel = map[string]string{
-	"sharp-arrow": "Sharp arrow", "round-arrow": "Curved arrow", "elbow-arrow": "Elbow arrow", "strokeWidth-bold": "Extra bold",
+	"sharp-arrow": "Sharp arrow", "round-arrow": "Curved arrow", "elbow-arrow": "Elbow arrow", "strokeWidth-bold": "Extra bold", "fontSize-large": "Large",
+	"break-polygon": "Break polygon", "color-top-pick-#ffc9c9": "Background #ffc9c9", "color-top-pick-#b2f2bb": "Background #b2f2bb", "color-top-pick-transparent": "Background transparent",
 }
+
+// settings are the labels of what is in the menu, by their names in the cases.
+var settings = map[string]string{"arrowBinding": "Arrow binding", "midpointSnapping": "Snap to midpoints"}
 
 // chooseHead opens the picker of an end, picks an arrowhead and closes it.
 func (w *window) chooseHead(t *testing.T, end string, head element.Arrowhead) {
@@ -185,7 +211,12 @@ func (w *window) play(t *testing.T, step string) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	held := mods(s.Held)
+	if s.Keep(&w.kept) {
+		w.HoldModifiers(mods(w.kept))
+		w.Frame()
+		return
+	}
+	held, kept := mods(s.With(w.kept)), mods(w.kept)
 	move := func(points []geom.Point) {
 		w.HoldModifiers(held)
 		for _, p := range points {
@@ -200,7 +231,7 @@ func (w *window) play(t *testing.T, step string) {
 	}
 	release := func() {
 		w.Release(spot(w.end))
-		w.HoldModifiers(0)
+		w.HoldModifiers(kept)
 	}
 	drag := func(points []geom.Point, clicks int) {
 		press(points, clicks)
@@ -214,6 +245,15 @@ func (w *window) play(t *testing.T, step string) {
 	case "choose":
 		if end, head, ok := editortest.Head(s.What); ok {
 			w.chooseHead(t, end, head)
+			break
+		}
+		if name, ok := settings[s.What]; ok {
+			for _, label := range []string{"Menu", name, "Menu"} {
+				if err := w.Click(label); err != nil {
+					t.Fatal(err)
+				}
+				w.Frame()
+			}
 			break
 		}
 		name, ok := panel[s.What]
@@ -239,16 +279,18 @@ func (w *window) play(t *testing.T, step string) {
 		drag(s.Points, 1)
 	case "press":
 		press(s.Points, 1)
-		w.HoldModifiers(0)
+		w.HoldModifiers(kept)
 	case "drop":
 		move(s.Points)
+		release()
+	case "let":
 		release()
 	case "double":
 		drag(s.Points, 1)
 		drag(s.Points, 2)
 	case "move":
 		move(s.Points)
-		w.HoldModifiers(0)
+		w.HoldModifiers(kept)
 	case "wheel":
 		w.Wheel(spot(s.Points[0]), float32(s.Points[1][0]), float32(s.Points[1][1]), true, held)
 	default:
@@ -350,6 +392,7 @@ func TestLook(t *testing.T) {
 		{"points hover", append(crooked, "ctrl Enter", "move 500,300")},
 		{"points polygon", []string{"key l", "tap 300,300", "move 400,200", "tap 400,200", "move 500,300", "tap 500,300", "move 300,300", "tap 300,300", "ctrl Enter", "tap 300,300"}},
 		{"points box", append(crooked, "ctrl Enter", "shift+press 413,201 450,260 550,340")},
+		{"polygon", []string{"key l", "tap 300,300", "move 400,200", "tap 400,200", "move 500,300", "tap 500,300", "key Escape", "choose color-top-pick-#ffc9c9", "move 800,650"}},
 		{"box", []string{"key r", "drag 400,300 500,350 600,420", "click selection", "drag 300,250 400,300 500,500"}},
 		{"guides move", []string{"key r", "drag 300,250 350,300 400,330", "key r", "drag 600,500 650,530 720,560", "alt s", "press 660,530 640,520 463,363"}},
 		{"guides gap", []string{
@@ -387,6 +430,40 @@ func TestLook(t *testing.T) {
 			w.shoot(t, "go-"+end)
 		})
 	}
+	for _, tt := range []struct {
+		name  string
+		steps []string
+		click []string
+	}{
+		{"scene", []string{
+			"key r", "drag 300,150 400,200 480,260", "choose color-top-pick-#ffc9c9", "click ellipse", "drag 550,150 600,200 730,260",
+			"click arrow", "drag 480,205 500,205 548,205", "key p", "drag 550,350 580,400 620,340 660,420 720,360",
+			"click stickynote", "tap 900,480", "type Buy milk", "key Escape", "key f", "drag 800,150 900,250 1000,330",
+		}, nil},
+		{"selected", []string{"key r", "drag 400,300 500,350 600,420"}, nil},
+		{"arrow", arrow, nil},
+		{"arrowhead", arrow, []string{endPicker, "More options"}},
+		{"points", append(crooked, "ctrl Enter", "tap 400,200"), nil},
+		{"typing", []string{"click text", "tap 320,360", "type Hello there"}, nil},
+		{"picker", []string{"key r"}, []string{"Stroke"}},
+		{"guides", []string{"key r", "drag 300,250 350,300 400,330", "key r", "drag 600,500 650,530 720,560", "alt s", "press 660,530 640,520 463,363"}, nil},
+		{"menu", nil, []string{"Menu"}},
+		{"more", nil, []string{"More tools"}},
+	} {
+		t.Run("dark "+tt.name, func(t *testing.T) {
+			w := themed(t, f, darkTheme)
+			for _, step := range tt.steps {
+				w.play(t, step)
+			}
+			for _, label := range tt.click {
+				if err := w.Click(label); err != nil {
+					t.Fatal(err)
+				}
+				w.Frame()
+			}
+			w.shoot(t, "go-dark-"+tt.name)
+		})
+	}
 	for _, menu := range []string{"Menu", "More tools"} {
 		t.Run(menu, func(t *testing.T) {
 			w := open(t, f, &desk{})
@@ -409,6 +486,7 @@ func TestPointer(t *testing.T) {
 	f := typesetter(t)
 	sharp := []string{"key a", "key a", "key a", "drag 300,300 400,300 500,300"}
 	elbow := []string{"key a", "key a", "drag 300,300 400,400 500,500"}
+	labelled := slices.Clip(append(slices.Clone(sharp), "key Enter", "type Hello world", "key Escape"))
 	bound := []string{"key r", "drag 500,250 600,300 700,350", "key a", "key a", "drag 300,300 400,300 495,300"}
 	for _, tt := range []struct {
 		name  string
@@ -432,6 +510,11 @@ func TestPointer(t *testing.T) {
 		{"beside it", append(sharp, "move 400,360"), s.CursorDefault, ""},
 		{"over a part of an elbow arrow", append(elbow, "move 400,400"), s.CursorPointer, ""},
 		{"over an elbow arrow", append(elbow, "move 400,350"), s.CursorMove, ""},
+		{"over a label", append(labelled, "move 440,300"), s.CursorGrab, ""},
+		{"over the middle below a label", append(labelled, "move 400,300"), s.CursorPointer, ""},
+		{"over a label that isn't selected", append(labelled, "key Escape", "move 440,300"), s.CursorMove, ""},
+		{"dragging a label", append(labelled, "press 440,300 420,300"), s.CursorGrabbing, ""},
+		{"pressing a label", append(labelled, "press 440,300"), s.CursorGrab, ""},
 		{"over a bound elbow arrow", append(bound, "move 350,300"), s.CursorDefault, ""},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
@@ -518,7 +601,7 @@ func TestActions(t *testing.T) {
 		{"save", drawn, nil, []string{"Menu", "Save to..."}, nil, func(w *window) (any, any) {
 			return bytes.Contains(w.chooser.saved["drawing.xdraw"], []byte(`"rectangle"`)), true
 		}},
-		{"export", drawn, nil, []string{"Menu", "Export image..."}, nil, func(w *window) (any, any) {
+		{"export", drawn, nil, []string{"Menu", "Export image...", "Export to SVG"}, nil, func(w *window) (any, any) {
 			return bytes.HasPrefix(bytes.TrimSpace(w.chooser.saved["drawing.svg"]), []byte("<svg")), true
 		}},
 		{"open", drawn, []byte(`{"type":"xdraw","elements":[]}`), []string{"Menu", "Open"}, nil, func(w *window) (any, any) { return len(w.app.editor.Elements()), 0 }},
@@ -534,6 +617,14 @@ func TestActions(t *testing.T) {
 		{"cut and paste", drawn, nil, nil, []string{"ctrl x", "move 900,600", "ctrl v"}, func(w *window) (any, any) { return len(w.app.editor.Elements()), 1 }},
 		{"snap to objects", nil, nil, []string{"Menu", "Snap to objects"}, nil, func(w *window) (any, any) { return w.app.editor.Snapping(), true }},
 		{"snap to objects and back", nil, nil, []string{"Menu", "Snap to objects", "Snap to objects"}, nil, func(w *window) (any, any) { return w.app.editor.Snapping(), false }},
+		{"arrow binding", nil, nil, []string{"Menu", "Arrow binding"}, nil, func(w *window) (any, any) { return w.app.editor.Binding(), false }},
+		{"arrow binding and back", nil, nil, []string{"Menu", "Arrow binding", "Arrow binding"}, nil, func(w *window) (any, any) { return w.app.editor.Binding(), true }},
+		{"snap to midpoints", nil, nil, []string{"Menu", "Snap to midpoints"}, nil, func(w *window) (any, any) { return w.app.editor.Midpoints(), false }},
+		{"keeps the settings of arrows", nil, nil, []string{"Menu", "Arrow binding", "Snap to midpoints"}, nil, func(w *window) (any, any) {
+			w.app.Keep()
+			next := open(t, f, w.desk).app.editor
+			return next.Binding() || next.Midpoints(), false
+		}},
 		{"keeps snapping", append(drawn, "alt s"), nil, nil, nil, func(w *window) (any, any) {
 			w.app.Keep()
 			return open(t, f, w.desk).app.editor.Snapping(), true

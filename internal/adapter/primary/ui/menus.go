@@ -79,7 +79,7 @@ func (a *App) items(all ...item) {
 					})
 				}
 				ui.Text(it.label).Style(s.Grow(1), s.NoWrap(true))
-				ui.Text(it.keys).Style(s.TextColor(s.Hex("#999999")))
+				ui.Text(it.keys).Style(s.TextColor(menuKeys))
 			})
 	}
 }
@@ -92,22 +92,26 @@ func (a *App) mainMenu() {
 		ctrl, alt = "Cmd+", "Option+"
 	}
 	ui.Show(func() bool { return a.menu.Get() == mainMenu }, func() {
-		const lines = 5
+		const lines = 7
 		const below = 8 + lines*itemStep + 8
-		ui.Box().Style(islandLook, s.Left(16), s.Top(menuTop), s.Width(menuWidth), s.Height(below+74)).Children(func() {
+		const background = below + 4 + themeRow
+		ui.Box().Style(islandLook, s.Left(16), s.Top(menuTop), s.Width(menuWidth), s.Height(background+70)).Children(func() {
 			a.items(
 				item{"open", say("buttons.load"), ctrl + "O", a.open, nil},
 				item{"save", say("buttons.export"), ctrl + "S", a.save, nil},
-				item{"export", say("buttons.exportImage"), ctrl + "Shift+E", a.export, nil},
+				item{"export", say("buttons.exportImage"), ctrl + "Shift+E", func() { a.toggle(exportMenu) }, nil},
 				item{"clear", say("buttons.clearReset"), "", a.act((*editor.Editor).Clear), nil},
 				// it stays open, as in the React app
 				item{"", say("buttons.objectsSnapMode"), alt + "S", func() { a.do((*editor.Editor).ToggleSnapping) }, a.editor.Snapping},
+				item{"", say("labels.arrowBinding"), "", func() { a.do((*editor.Editor).ToggleBinding) }, a.editor.Binding},
+				item{"", say("labels.midpointSnapping"), "", func() { a.do((*editor.Editor).ToggleMidpoints) }, a.editor.Midpoints},
 			)
 			ui.Box().Style(at(8, below-6, menuWidth-16, 1), s.Background(hoverFill))
-			ui.Text(say("labels.canvasBackground")).Style(s.Position(s.Absolute), s.Left(16), s.Top(below+4))
+			a.themes(below+2, "Shift+"+alt+"D")
+			ui.Text(say("labels.canvasBackground")).Style(s.Position(s.Absolute), s.Left(16), s.Top(background))
 			ui.DynamicOn(func() string { a.tick.Get(); return a.editor.Background() }, func(now string) {
 				for i, c := range canvases {
-					swatch(say("labels.canvasBackground")+" "+c, c, float32(16+31*i), below+32, 26, c == now,
+					swatch(say("labels.canvasBackground")+" "+c, c, float32(16+31*i), background+28, 26, c == now,
 						a.act(func(e *editor.Editor) { e.SetBackground(c) }))
 				}
 			})
@@ -119,7 +123,7 @@ func (a *App) extraTools() {
 	say := a.Texts.Text
 	ui.Show(func() bool { return a.menu.Get() == extraMenu }, func() {
 		centered(menuTop+8, 2*itemStep+15, func() {
-			ui.Box().Style(s.Width(menuWidth), s.Height(2*itemStep+15), s.Margin(0, 0, 0, barWidth-menuWidth), s.Background(white), s.Radius(8), islandShade).Children(func() {
+			ui.Box().Style(s.Width(menuWidth), s.Height(2*itemStep+15), s.Margin(0, 0, 0, barWidth-menuWidth), s.Background(island), s.Radius(8), islandShade).Children(func() {
 				a.items(
 					item{"frame", capitalize(say("toolBar.frame")), "F", a.act(func(e *editor.Editor) { e.ClickTool(tool.Frame) }), nil},
 					item{"image", capitalize(say("toolBar.image")), "9", a.open, nil},
@@ -137,7 +141,7 @@ func (a *App) toast() {
 		}
 		ui.Row().PassThrough(true).Style(s.Position(s.Absolute), s.Left(0), s.Right(0), s.Bottom(72), s.Justify(s.Center)).Children(func() {
 			ui.ButtonBase().Label(a.Texts.Text("buttons.close")).OnClick(func() { a.message.Set("") }).
-				Style(s.Background(white), s.Radius(8), islandShade, s.Padding(12, 16), s.MaxWidth(600)).
+				Style(s.Background(island), s.Radius(8), islandShade, s.Padding(12, 16), s.MaxWidth(600)).
 				Children(func() { ui.Text(message) })
 		})
 	})

@@ -45,22 +45,29 @@ type Editor struct {
 	now     content
 	history history
 
-	gesture   gesture // nil unless the button is down
-	line      *line   // being drawn click by click
+	gesture   gesture    // nil unless the button is down
+	at        geom.Point // where the pointer is, and
+	held      Modifiers  // what is held with it
+	stirred   bool       // the pointer moved since it was pressed
+	line      *line      // being drawn click by click
 	space     bool
 	box       *element.Bounds
 	near      *Attachment // what the arrow being drawn or bent would be attached to
 	bent      bool        // an arrow, by the pressed pointer
-	erasing   map[string]bool
+	dragging  bool        // what is selected, by the pressed pointer
+	erasing   erasing
 	picking   picking
 	writing   *writing
 	style     Style
 	arrowType ArrowType            // of new arrows
 	heads     [2]element.Arrowhead // of new arrows, "" for none
 	snapping  bool
+	binding   bool // arrows are attached to what they end at
+	midpoints bool // and snap to the middles of its sides
 	guiding   guiding
 	document  document
 	revision  int
+	stepping  bool   // several changes are one step
 	highest   string // the largest index given so far
 }
 
@@ -74,8 +81,10 @@ type content struct {
 
 // gesture is what a pressed pointer does. The first call is for the press.
 type gesture struct {
-	move func(at geom.Point, m Modifiers)
-	up   func(at geom.Point, m Modifiers)
+	heeds  bool // the modifiers count at once, and not when the pointer moves on
+	slides bool // it is the label of an arrow that is dragged
+	move   func(at geom.Point, m Modifiers)
+	up     func(at geom.Point, m Modifiers)
 }
 
 // New returns an editor with an empty drawing.
@@ -83,7 +92,8 @@ func New(source Source, measurer text.Measurer) *Editor {
 	return &Editor{
 		source: source, measurer: measurer, tools: tool.NewState(), view: View{Zoom: 1},
 		background: drawing.DefaultBackground, style: defaultStyle(), arrowType: Round,
-		heads:    [2]element.Arrowhead{endEnd: element.HeadArrow},
+		heads:   [2]element.Arrowhead{endEnd: element.HeadArrow},
+		binding: true, midpoints: true,
 		document: document{raw: map[string]map[string]json.RawMessage{}},
 	}
 }
@@ -108,9 +118,6 @@ func (e *Editor) Selection() []*element.Element {
 	return out
 }
 
-// Erasing tells whether an element goes when the eraser is released.
-func (e *Editor) Erasing(id string) bool { return e.erasing[id] }
-
 // Box is the selection box being drawn, or nil.
 func (e *Editor) Box() *element.Bounds { return e.box }
 
@@ -131,6 +138,10 @@ func (e *Editor) Panning() bool { return e.space || e.tools.Active.Type == tool.
 
 // Pressed tells whether a pointer is down on the canvas.
 func (e *Editor) Pressed() bool { return e.gesture.move != nil }
+
+// Dragging tells whether what is selected is being moved, resized or turned. A
+// press alone does none of it.
+func (e *Editor) Dragging() bool { return e.Pressed() && e.dragging }
 
 // Bending tells whether a point of an arrow is being dragged.
 func (e *Editor) Bending() bool { return e.Pressed() && e.bent || e.line != nil && e.line.bent }
@@ -439,6 +450,7 @@ func (e *Editor) enter() bool {
 		return false
 	}
 	e.writeIn(selected[0])
+	e.rewrite()
 	return true
 }
 

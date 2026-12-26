@@ -12,10 +12,12 @@ import (
 	"path/filepath"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
+	"github.com/vinaycharlie01/xdraw-go/internal/domain/color"
 	"github.com/vinaycharlie01/xdraw-go/internal/domain/drawing"
 	"github.com/vinaycharlie01/xdraw-go/internal/domain/editor"
 	"github.com/vinaycharlie01/xdraw-go/internal/domain/element"
@@ -38,6 +40,8 @@ type Config struct {
 	Exporter port.Exporter
 	Source   editor.Source
 	Mac      bool // keys are named as on a Mac
+	// Appearance tells the system the theme of the window: light, dark or system.
+	Appearance func(theme string)
 	// Later runs a function on the thread of the window after a while.
 	Later func(time.Duration, func())
 }
@@ -51,10 +55,13 @@ type App struct {
 	// tick counts the changes, for what shows them.
 	tick    *ui.Signal[int]
 	menu    *ui.Signal[string] // the open menu, or ""
+	theme   *ui.Signal[string] // the chosen one
 	more    *ui.Signal[bool]   // all arrowheads show in their picker
 	message *ui.Signal[string]
+	image   *imaging
 	cursor  *ui.Signal[s.CursorShape]
 	canvas  ui.Element
+	overlay ui.Element // over everything else, for the eraser
 	field   ui.Element // over the text being typed
 	context *ui.Context
 
@@ -62,11 +69,16 @@ type App struct {
 	mods    editor.Modifiers
 	clicks  int // of the press that is going on
 	pressed bool
+	over    bool       // the pointer is over the canvas
+	erased  bool       // whether the circle of the eraser was shown last
+	marks   int        // of the eraser that were shown last
 	seen    int        // the revision that was shown last
 	busy    bool       // whether a gesture was going on then
-	lit     geom.Point // the point of a line that glows
+	lit     geom.Point // the point of a line that glows, or the end of an arrow
 	unsaved bool       // the drawing changed since it was kept
 	tip     tip
+
+	scrolled *ui.ScrollState // the panel, which is made anew when it changes
 }
 
 // New returns the editor with the drawing that was on the desk.
@@ -74,10 +86,18 @@ func New(c Config) (*App, error) {
 	if err := registerFonts(c.Fonts); err != nil {
 		return nil, err
 	}
+	theme, err := keptTheme(c.Desk)
+	if err != nil {
+		return nil, err
+	}
+	image, err := newImaging(c.Desk)
+	if err != nil {
+		return nil, err
+	}
 	a := &App{
 		Config: c, editor: editor.New(c.Source, c.Fonts), painter: newPainter(c.Fonts, c.Source.Now()),
-		tick: ui.NewSignal(0), menu: ui.NewSignal(""), more: ui.NewSignal(false), message: ui.NewSignal(""),
-		cursor: ui.NewSignal(s.CursorDefault), tip: newTip(),
+		tick: ui.NewSignal(0), menu: ui.NewSignal(""), theme: ui.NewSignal(theme), more: ui.NewSignal(false), message: ui.NewSignal(""), image: image,
+		cursor: ui.NewSignal(s.CursorDefault), tip: newTip(), scrolled: ui.NewScrollState(),
 	}
 	data, err := c.Desk.Drawing(context.Background())
 	switch {
@@ -151,11 +171,23 @@ func (a *App) do(change func(e *editor.Editor)) {
 }
 
 func (a *App) show() {
-	if !a.editor.Pressed() || a.editor.Panning() { // a drag keeps the cursor it began with
+	if !a.editor.Pressed() || a.editor.Panning() || a.editor.Sliding() { // another drag keeps the cursor it began with
 		a.cursor.Set(a.cursorShape())
 	}
-	if lit, _ := a.editor.KnobAt(a.at); lit != a.lit {
+	lit, ok := a.editor.KnobAt(a.at)
+	if !ok {
+		lit, _ = a.tipLit()
+	}
+	if lit != a.lit {
 		a.lit = lit
+		a.canvas.Repaint()
+	}
+	if now := a.erases(); now || a.erased {
+		a.erased = now
+		a.overlay.Repaint()
+	}
+	if now := a.editor.Marks(); now != a.marks {
+		a.marks = now
 		a.canvas.Repaint()
 	}
 	changed, pressed := a.seen != a.editor.Revision(), a.busy != a.editor.Pressed()
@@ -189,7 +221,8 @@ func (a *App) act(change func(e *editor.Editor)) func() {
 // View makes the window.
 func (a *App) View() {
 	a.context = ui.Current()
-	root := ui.Box().Style(s.Width(s.Fill), s.Height(s.Fill), s.Background(s.Hex("#ffffff")),
+	a.followTheme()
+	root := ui.Box().Style(s.Width(s.Fill), s.Height(s.Fill), s.Background(page),
 		s.Font(fontNames[font.Assistant]), s.TextColor(ink), s.FontSize(14))
 	root.Children(func() {
 		a.canvas = ui.Box().Label("canvas").Ref(&a.canvas).Focusable().AutoFocus().
@@ -197,6 +230,11 @@ func (a *App) View() {
 			Draw(a.paint).
 			OnPointer(a.point).
 			OnPointerMove(func(x, y float32) { a.move(pixel(x, y), a.held()) }).
+			OnHover(func(in bool) {
+				a.over = in
+				a.overlay.Repaint()
+				a.show()
+			}).
 			OnScroll(a.scroll).
 			OnPinch(a.pinch).
 			OnKey(a.key).
@@ -216,9 +254,13 @@ func (a *App) View() {
 		a.panel()
 		a.footer()
 		a.mainMenu()
+		a.exportMenu()
+		a.exporting()
 		a.toast()
 		a.tooltip()
+		a.eraser()
 	})
+	ui.Watch(a.held, func(now, _ editor.Modifiers) { a.hold(now) })
 	size := a.canvas.Size()
 	ui.Effect(func() {
 		if now := size.Get(); now.Width > 0 && now.Height > 0 {
@@ -242,6 +284,12 @@ func (a *App) move(at geom.Point, m editor.Modifiers) {
 	a.at, a.mods = at, m
 	a.tip.at.Set(at)
 	a.do(func(e *editor.Editor) { e.Move(at, m) })
+}
+
+// hold tells the editor that a modifier was pressed or let go of.
+func (a *App) hold(m editor.Modifiers) {
+	a.mods = m
+	a.do(func(e *editor.Editor) { e.Hold(m) })
 }
 
 const (
@@ -314,6 +362,10 @@ func (a *App) key(k ui.KeyEvent) bool {
 		a.message.Set("")
 		return true
 	}
+	if togglesTheme(name, m) {
+		a.toggleTheme()
+		return true
+	}
 	if m.Ctrl && a.command(name, m) {
 		return true
 	}
@@ -332,7 +384,7 @@ func (a *App) command(name string, m editor.Modifiers) bool {
 	case name == "s":
 		a.save()
 	case name == "e" && m.Shift:
-		a.export()
+		a.toggle(exportMenu)
 	case name == "c" && !m.Shift:
 		a.copied(board, (*editor.Editor).Copy)
 	case name == "x" && !m.Shift:
@@ -395,30 +447,20 @@ func (a *App) save() {
 	a.fail(err)
 }
 
-func (a *App) export() {
-	a.menu.Set("")
-	data, err := a.editor.Save()
-	if err != nil {
-		a.fail(err)
-		return
-	}
-	svg, err := a.Exporter.SVG(context.Background(), data, port.ExportRequest{})
-	if err != nil {
-		a.fail(err)
-		return
-	}
-	a.fail(a.Chooser.Save(context.Background(), "drawing.svg", []byte(svg)))
-}
-
 func (a *App) cursorShape() s.CursorShape {
 	e := a.editor
 	switch t := e.Tools().Active.Type; {
-	case e.Panning():
+	case e.Panning(), e.Sliding():
 		return s.CursorGrabbing
 	case t == tool.Hand:
 		return s.CursorGrab
 	case t == tool.Text:
+		if _, ok := a.tipLit(); ok {
+			return s.CursorPointer
+		}
 		return s.CursorText
+	case t == tool.Eraser:
+		return s.CursorNone // a circle is drawn in its place
 	case t != tool.Selection:
 		return s.CursorCrosshair
 	}
@@ -436,6 +478,9 @@ func (a *App) cursorShape() s.CursorShape {
 		return s.CursorResizeNWSE
 	case "ne", "sw":
 		return s.CursorResizeNESW
+	}
+	if e.Slides(a.at) {
+		return s.CursorGrab
 	}
 	if e.MovesAt(a.at) {
 		return s.CursorMove
@@ -482,9 +527,12 @@ func (a *App) typing() {
 			s.Rotate(number(func(el element.Element, _ editor.View) float64 { return float64(el.Angle) * degrees })),
 			s.Font(func() string { return fontNames[el().FontFamily] }),
 			s.TextColor(s.RGBA(0, 0, 0, 0)), // the canvas draws the letters
-			s.CaretColor(paint(now.StrokeColor, 1)),
+			s.CaretColor(func() s.Color { return paint(color.Themed(now.StrokeColor, a.dark()), 1) }),
 			s.TextAlign(alignment(now.TextAlign)),
 		)
+		if a.editor.Rewriting() {
+			field.SetTextSelection(0, utf8.RuneCountInString(now.OriginalText))
+		}
 		field.OnChange(func() { a.do(func(e *editor.Editor) { e.Type(draft.Peek()) }) })
 		field.OnTextKey(func(k ui.TextKey) bool {
 			if k.Key != ui.KeyEscape && (k.Key != ui.KeyEnter || k.Mods&ui.Cmd == 0) {

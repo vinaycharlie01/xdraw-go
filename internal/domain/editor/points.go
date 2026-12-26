@@ -136,11 +136,14 @@ func (e *Editor) editing(at, p geom.Point, m Modifiers) (gesture, bool) {
 		return gesture{move: func(geom.Point, Modifiers) {}, up: func(geom.Point, Modifiers) { e.capture() }}, true
 	}
 	e.dropLoose()
-	if g, ok := e.focusing(p); ok && !m.Ctrl {
+	if g, ok := e.focusing(p); ok {
 		return g, true
 	}
 	if k, ok := e.knobAt(p); ok {
 		return e.draggingPoints(at, p, k, m), true
+	}
+	if g, ok := e.sliding(p, m); ok {
+		return g, true
 	}
 	switch hit := e.top(p); {
 	case hit != nil && hit.ID == el.ID:
@@ -194,6 +197,7 @@ func (e *Editor) draggingPoints(pressed, from geom.Point, k knob, m Modifiers) g
 	var angle *float64 // the line had, which Shift can keep
 	var pulling pull
 	return gesture{
+		heeds: true,
 		move: func(at geom.Point, m Modifiers) {
 			if !moved && at == pressed {
 				return
@@ -221,7 +225,7 @@ func (e *Editor) draggingPoints(pressed, from geom.Point, k knob, m Modifiers) g
 			if lock {
 				to = lockedNear(pivot, onLine(e.byID(), el, p), *angle)
 			}
-			held := keysOf(m)
+			held := e.keysOf(m)
 			held.locked = lock
 			e.shiftPoints(geom.VectorFrom(to, el.Points[i]), p, held, &pulling)
 		},
@@ -315,9 +319,9 @@ func (e *Editor) dropPoints(pointer geom.Point, m Modifiers, d *pull) {
 		e.release(map[string]bool{id: true})
 		e.leaveFrame(id)
 	case start:
-		e.drop(id, startEnd, pointer.Translate(e.picking.off.Scale(-1)), pointer, keysOf(m), d)
+		e.drop(id, startEnd, pointer.Translate(e.picking.off.Scale(-1)), pointer, e.keysOf(m), d)
 	case finish:
-		e.drop(id, endEnd, pointer.Translate(e.picking.off.Scale(-1)), pointer, keysOf(m), d)
+		e.drop(id, endEnd, pointer.Translate(e.picking.off.Scale(-1)), pointer, e.keysOf(m), d)
 	}
 }
 
@@ -326,16 +330,11 @@ func (e *Editor) closeLine() {
 	el := e.Edited()
 	points := slices.Clone(el.Points)
 	last := len(points) - 1
-	if len(points) < 4 || geom.Distance(points[0], points[last]) > closing {
-		if slices.Contains(e.picking.points, last) {
-			points[last] = points[0]
-		}
-		points = append(points, points[0])
-	} else {
+	if len(points) < 4 && slices.Contains(e.picking.points, last) {
 		points[last] = points[0]
 	}
 	e.changeOne(el.ID, func(el *element.Element) { el.Polygon = true })
-	e.setLine(points)
+	e.setLine(polygonOf(points))
 }
 
 // boxingPoints picks the points in a box, besides those that are.

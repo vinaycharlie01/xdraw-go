@@ -12,7 +12,7 @@ tasks:
     deps: [lint, test-race]
 
   build:
-    desc: Build xdraw-app, xdraw-server and xdraw into bin
+    desc: Build xdraw-app, xdraw-server, xdraw-mcp-go and xdraw into bin
     cmds:
       - go build ./...
       - go build -trimpath -ldflags "-s -w" -o bin/ ./cmd/...

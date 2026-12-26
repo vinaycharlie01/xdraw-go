@@ -3,6 +3,7 @@ package editor
 import (
 	"maps"
 
+	"github.com/vinaycharlie01/xdraw-go/internal/domain/color"
 	"github.com/vinaycharlie01/xdraw-go/internal/domain/element"
 	"github.com/vinaycharlie01/xdraw-go/internal/domain/font"
 )
@@ -93,6 +94,7 @@ func (e *Editor) Restyle(next Style) {
 			fits[*el.ContainerID] = true
 		}
 	}
+	freed := map[string]bool{} // texts of another size, that arrows can be attached to
 	e.change(func(el *element.Element) bool {
 		if !ids[el.ID] || el.IsFrameLike() {
 			return false
@@ -127,8 +129,19 @@ func (e *Editor) Restyle(next Style) {
 				}
 			}
 			if el.ContainerID == nil && (next.Font != now.Font || next.FontSize != now.FontSize) {
+				freed[el.ID] = true
 				if el.AutoResize {
-					el.Width, el.Height = e.measure(el.Text, el)
+					width, height := e.measure(el.Text, el)
+					if next.FontSize != now.FontSize { // it stays around its middle, or the side it is aligned to
+						el.Y += (el.Height - height) / 2
+						switch el.TextAlign {
+						case "center":
+							el.X += (el.Width - width) / 2
+						case "right":
+							el.X += el.Width - width
+						}
+					}
+					el.Width, el.Height = width, height
 				} else {
 					el.Text = e.wrap(el.OriginalText, el, el.Width)
 					_, el.Height = e.measure(el.Text, el)
@@ -137,9 +150,13 @@ func (e *Editor) Restyle(next Style) {
 		}
 		return true
 	})
+	if next.Background != now.Background && !color.IsTransparent(next.Background) {
+		e.closeFilled()
+	}
 	for id := range fits {
 		e.refit(id)
 	}
+	e.follow(freed)
 	if e.writing == nil && !e.busy() {
 		e.capture()
 	}

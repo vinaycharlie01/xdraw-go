@@ -99,7 +99,10 @@ func (e *Editor) Reorder(d Direction) {
 func (e *Editor) busy() bool { return e.line != nil || e.Pressed() }
 
 // Duplicate copies the selected elements next to them.
-func (e *Editor) Duplicate() {
+func (e *Editor) Duplicate() { e.DuplicateBy(geom.Vector{duplicateBy, duplicateBy}) }
+
+// DuplicateBy copies the selected elements, and says how far away to.
+func (e *Editor) DuplicateBy(by geom.Vector) {
 	if len(e.now.selected) == 0 || e.busy() {
 		return
 	}
@@ -107,7 +110,7 @@ func (e *Editor) Duplicate() {
 		e.doublePoints()
 		return
 	}
-	e.duplicate(geom.Vector{duplicateBy, duplicateBy})
+	e.duplicate(by)
 	e.capture()
 }
 
