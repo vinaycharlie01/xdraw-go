@@ -30,10 +30,19 @@ type Desk interface {
 	SaveSetting(ctx context.Context, name, value string) error
 }
 
+// FileKind is what a file is opened for.
+type FileKind int
+
+// The kinds of files.
+const (
+	DrawingFile FileKind = iota // also a picture with its drawing in it
+	ImageFile                   // to put into the drawing
+)
+
 // Chooser lets the user choose files. It returns ErrCancelled if they don't.
 type Chooser interface {
-	// Open returns the content of a drawing or image.
-	Open(ctx context.Context) (name string, data []byte, err error)
+	// Open returns the content of a file of a kind.
+	Open(ctx context.Context, kind FileKind) (name string, data []byte, err error)
 	// Save asks where to, and suggests a name.
 	Save(ctx context.Context, name string, data []byte) error
 }

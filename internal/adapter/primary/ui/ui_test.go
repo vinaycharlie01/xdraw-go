@@ -21,6 +21,7 @@ import (
 	"github.com/vinaycharlie01/xdraw-go/internal/adapter/secondary/fonts"
 	"github.com/vinaycharlie01/xdraw-go/internal/adapter/secondary/fonts/files"
 	"github.com/vinaycharlie01/xdraw-go/internal/adapter/secondary/raster"
+	"github.com/vinaycharlie01/xdraw-go/internal/domain/drawing"
 	"github.com/vinaycharlie01/xdraw-go/internal/domain/editor"
 	"github.com/vinaycharlie01/xdraw-go/internal/domain/editor/editortest"
 	"github.com/vinaycharlie01/xdraw-go/internal/domain/element"
@@ -72,7 +73,7 @@ type chooser struct {
 	saved map[string][]byte
 }
 
-func (c *chooser) Open(context.Context) (string, []byte, error) {
+func (c *chooser) Open(context.Context, port.FileKind) (string, []byte, error) {
 	if c.open == nil {
 		return "", nil, port.ErrCancelled
 	}
@@ -559,6 +560,18 @@ func TestActions(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	holding, err := drawing.Embed(pixel, []byte(`{"type":"xdraw","elements":[{"id":"a","type":"ellipse","width":50,"height":40}]}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	insert := []string{"More tools", "Insert image"}
+	kinds := func(w *window) string {
+		var all []string
+		for _, e := range w.app.editor.Elements() {
+			all = append(all, string(e.Type))
+		}
+		return strings.Join(all, " ")
+	}
 	drawn := []string{"key r", rectangle}
 	first := func(e *editor.Editor) *element.Element { return e.Elements()[0] }
 	for _, tt := range []struct {
@@ -609,7 +622,18 @@ func TestActions(t *testing.T) {
 		{"open something else", drawn, []byte("hello"), []string{"Menu", "Open"}, nil, func(w *window) (any, any) {
 			return strings.HasPrefix(w.app.message.Peek(), "a: ") && len(w.app.editor.Elements()) == 1, true
 		}},
-		{"open an image", nil, pixel, []string{"Menu", "Open"}, nil, func(w *window) (any, any) { return first(w.app.editor).Type, element.Image }},
+		{"insert an image", nil, pixel, insert, nil, func(w *window) (any, any) { return first(w.app.editor).Type, element.Image }},
+		{"insert an image with a drawing", drawn, holding, insert, nil, func(w *window) (any, any) { return kinds(w), "rectangle image" }},
+		{"insert something else", drawn, []byte("hello"), insert, nil, func(w *window) (any, any) {
+			return kinds(w) + ", " + w.app.message.Peek(), "rectangle, a: Unsupported file type."
+		}},
+		{"open an image with its drawing", drawn, holding, []string{"Menu", "Open"}, nil, func(w *window) (any, any) { return kinds(w) + w.app.message.Peek(), "ellipse" }},
+		{"open an image without a drawing", drawn, pixel, []string{"Menu", "Open"}, nil, func(w *window) (any, any) {
+			return kinds(w) + ", " + w.app.message.Peek(), "rectangle, a: Scene couldn't be restored from this image file"
+		}},
+		{"open a photo", drawn, []byte("\xff\xd8\xff\xe0"), []string{"Menu", "Open"}, nil, func(w *window) (any, any) {
+			return kinds(w) + ", " + w.app.message.Peek(), "rectangle, a: Scene couldn't be restored from this image file"
+		}},
 		{"copy and paste", drawn, nil, nil, []string{"ctrl c", "move 900,600", "ctrl v"}, func(w *window) (any, any) {
 			all := w.app.editor.Elements()
 			return fmt.Sprint(len(all), all[len(all)-1].X, all[len(all)-1].Y), "2 800 540"

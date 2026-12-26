@@ -21,13 +21,19 @@ const (
 	maxSize = 512 << 20
 )
 
+// filters are the files that are shown to choose from.
+var filters = map[port.FileKind]mygo.FileFilter{
+	port.DrawingFile: {Name: "Drawings", Extensions: []string{"xdraw", "excalidraw", "json", "png", "svg"}},
+	port.ImageFile:   {Name: "Images", Extensions: []string{"png", "jpg", "jpeg", "gif"}},
+}
+
 // ErrTooLarge is the error for a file that nothing could show.
 var ErrTooLarge = errors.New("the file is larger than 512 MB")
 
 // Dialogs implements port.Chooser. ask and askSave show the dialogs, and
 // return no path if the user closed them.
 type Dialogs struct {
-	ask     func() ([]string, error)
+	ask     func(mygo.FileFilter) ([]string, error)
 	askSave func(name string) (string, error)
 }
 
@@ -36,10 +42,8 @@ var _ port.Chooser = (*Dialogs)(nil)
 // New returns the dialogs of the system.
 func New() *Dialogs {
 	return &Dialogs{
-		ask: func() ([]string, error) {
-			return mygo.Dialog.Open(mygo.OpenDialogOptions{Filters: []mygo.FileFilter{
-				{Name: "Drawings and images", Extensions: []string{"xdraw", "json", "png", "jpg", "jpeg", "gif"}},
-			}})
+		ask: func(filter mygo.FileFilter) ([]string, error) {
+			return mygo.Dialog.Open(mygo.OpenDialogOptions{Filters: []mygo.FileFilter{filter}})
 		},
 		askSave: func(name string) (string, error) {
 			return mygo.Dialog.Save(mygo.SaveDialogOptions{DefaultPath: name})
@@ -48,8 +52,8 @@ func New() *Dialogs {
 }
 
 // Open reads the file the user chooses.
-func (d *Dialogs) Open(context.Context) (string, []byte, error) {
-	paths, err := d.ask()
+func (d *Dialogs) Open(_ context.Context, kind port.FileKind) (string, []byte, error) {
+	paths, err := d.ask(filters[kind])
 	if err != nil {
 		return "", nil, fmt.Errorf("choose a file: %w", err)
 	}

@@ -406,35 +406,53 @@ func (a *App) copied(board ui.Clipboard, take func(*editor.Editor) string) {
 	})
 }
 
-func (a *App) open() {
+// choose asks for a file, and passes it on.
+func (a *App) choose(kind port.FileKind, take func(data []byte) error) {
 	a.menu.Set("")
-	name, data, err := a.Chooser.Open(context.Background())
+	name, data, err := a.Chooser.Open(context.Background(), kind)
 	if err != nil {
 		a.fail(err)
 		return
 	}
-	a.take(name, data)
+	if err := take(data); err != nil {
+		a.fail(fmt.Errorf("%s: %w", filepath.Base(name), err))
+	}
 }
 
-// take shows a drawing, or puts an image into the current one.
-func (a *App) take(name string, data []byte) {
-	if kind := http.DetectContentType(data); strings.HasPrefix(kind, "image/") {
+// open shows a drawing, or the one that a picture holds.
+func (a *App) open() {
+	a.choose(port.DrawingFile, func(data []byte) (err error) {
+		file, err := drawing.Extract(data)
+		if errors.Is(err, drawing.ErrNoDrawing) || strings.HasPrefix(http.DetectContentType(file), "image/") {
+			return errors.New(a.Texts.Text("alerts.cannotRestoreFromImage"))
+		}
+		if err != nil {
+			return err
+		}
+		a.do(func(e *editor.Editor) {
+			if err = e.Load(file); err == nil {
+				a.seen = -1 // the new drawing counts its revisions anew
+			}
+		})
+		return err
+	})
+}
+
+// insertImage puts an image into the drawing, also one that holds a drawing.
+func (a *App) insertImage() {
+	a.choose(port.ImageFile, func(data []byte) error {
+		kind := http.DetectContentType(data)
+		if !strings.HasPrefix(kind, "image/") {
+			return errors.New(a.Texts.Text("errors.unsupportedFileType"))
+		}
 		picture, err := ui.DecodeBitmapScaled(data, maxPicture)
 		if err != nil {
-			a.fail(fmt.Errorf("%s: %w", filepath.Base(name), err))
-			return
+			return err
 		}
 		w, h := picture.Size()
 		file := drawing.File{ID: a.Source.ID(), MimeType: kind, DataURL: "data:" + kind + ";base64," + base64.StdEncoding.EncodeToString(data)}
 		a.do(func(e *editor.Editor) { e.Insert(file, float64(w), float64(h)) })
-		return
-	}
-	a.do(func(e *editor.Editor) {
-		if err := e.Load(data); err != nil {
-			a.fail(fmt.Errorf("%s: %w", filepath.Base(name), err))
-			return
-		}
-		a.seen = -1 // the new drawing counts its revisions anew
+		return nil
 	})
 }
 
