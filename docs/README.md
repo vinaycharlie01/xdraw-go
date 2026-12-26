@@ -141,7 +141,7 @@ Not in the SVG export yet: web pages in `iframe`s, and the drawing itself as met
 task app
 ```
 
-On Linux it needs GTK 4.14 or newer (`libgtk-4-1` on Debian and Ubuntu, `gtk4` on Fedora and Arch). The drawing is kept in `xdraw/drawing.xdraw` in the user's configuration folder; `-data` names another folder.
+`task build` leaves out the inspector of mygo; `go run ./cmd/xdraw-app` has it, for developing. On Linux it needs GTK 4.14 or newer (`libgtk-4-1` on Debian and Ubuntu, `gtk4` on Fedora and Arch). The drawing is kept in `xdraw/drawing.xdraw` in the user's configuration folder; `-data` names another folder.
 
 | Package | Does |
 | --- | --- |

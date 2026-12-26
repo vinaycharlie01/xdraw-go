@@ -41,6 +41,8 @@ jobs:
           go-version-file: go.mod
           cache-dependency-path: go.sum
       - name: Build the app for Intel and Apple silicon
+        env:
+          GOFLAGS: -tags=mygo_nowebview # it shows no web pages
         run: |
           version=0.0.0
           if [ "$GITHUB_REF_TYPE" = tag ]; then version="${GITHUB_REF_NAME#v}"; fi

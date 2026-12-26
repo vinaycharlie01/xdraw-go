@@ -16,6 +16,8 @@ tasks:
     cmds:
       - go build ./...
       - go build -trimpath -ldflags "-s -w" -o bin/ ./cmd/...
+      # The app again, without what mygo has for web pages and for developing.
+      - go build -trimpath -tags mygo_nowebview,mygo_noinspector -ldflags "-s -w -X github.com/egoist/mygo.production=1" -o bin/ ./cmd/xdraw-app
 
   app:
     desc: Build and start the desktop app in Go
