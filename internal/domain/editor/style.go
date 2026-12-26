@@ -3,6 +3,7 @@ package editor
 import (
 	"maps"
 
+	"github.com/vinaycharlie01/xdraw-go/internal/domain/color"
 	"github.com/vinaycharlie01/xdraw-go/internal/domain/element"
 	"github.com/vinaycharlie01/xdraw-go/internal/domain/font"
 )
@@ -137,6 +138,9 @@ func (e *Editor) Restyle(next Style) {
 		}
 		return true
 	})
+	if next.Background != now.Background && !color.IsTransparent(next.Background) {
+		e.closeFilled()
+	}
 	for id := range fits {
 		e.refit(id)
 	}

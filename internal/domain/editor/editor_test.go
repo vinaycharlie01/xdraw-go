@@ -36,14 +36,26 @@ func newEditor(m text.Measurer) *editor.Editor {
 
 // buttons are those of the panel.
 var buttons = map[string]func(e *editor.Editor){
-	"sharp-arrow": func(e *editor.Editor) { e.SetArrowType(editor.Sharp) },
-	"round-arrow": func(e *editor.Editor) { e.SetArrowType(editor.Round) },
-	"elbow-arrow": func(e *editor.Editor) { e.SetArrowType(editor.Elbow) },
+	"sharp-arrow":                func(e *editor.Editor) { e.SetArrowType(editor.Sharp) },
+	"round-arrow":                func(e *editor.Editor) { e.SetArrowType(editor.Round) },
+	"elbow-arrow":                func(e *editor.Editor) { e.SetArrowType(editor.Elbow) },
+	"break-polygon":              (*editor.Editor).BreakPolygon,
+	"color-top-pick-#ffc9c9":     fill("#ffc9c9"),
+	"color-top-pick-#b2f2bb":     fill("#b2f2bb"),
+	"color-top-pick-transparent": fill("transparent"),
 	"strokeWidth-bold": func(e *editor.Editor) {
 		next := e.Style()
 		next.Width = 4
 		e.Restyle(next)
 	},
+}
+
+func fill(background string) func(*editor.Editor) {
+	return func(e *editor.Editor) {
+		next := e.Style()
+		next.Background = background
+		e.Restyle(next)
+	}
 }
 
 // play does what a window would for a step.

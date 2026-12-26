@@ -2,59 +2,10 @@
 
 Prompts for the pending tasks of this phase of the [roadmap](../ROADMAP.md). Copy one into an AI that works in this repository. How they are used, and what all have in common, is in the [README](README.md).
 
-- [1.7 Lines and polygons](#17-lines-and-polygons)
 - [1.8 Text at the end of an arrow](#18-text-at-the-end-of-an-arrow)
 - [1.9 Settings for attaching arrows](#19-settings-for-attaching-arrows)
 - [1.10 Drag the label of an arrow](#110-drag-the-label-of-an-arrow)
 - [1.11 Modifier keys act at once](#111-modifier-keys-act-at-once)
-
-## 1.7 Lines and polygons
-
-```text
-You work on Xdraw, a whiteboard app that is ported from TypeScript to Go. You are in its repository.
-Do task 1.7 of ROADMAP.md, "Lines and polygons", completely, and no other task.
-
-First read CLAUDE.md, backend/README.md and roadmap/README.md, and follow them. They say how to run the old app, record its behavior, and check your work. The old app decides: if this prompt and its source disagree, follow the source, and say so at the end.
-
-GOAL
-A person closes a line into a polygon and opens it again.
-
-WHAT IT DOES
-- A button in the panel shows for selected lines: `labels.polygon.convertToPolygon` or `labels.polygon.breakPolygon`.
-- Closing sets `polygon` and makes the last point equal to the first, or adds one. Breaking takes the flag away and moves the last point so that one sees it.
-- Moving the first or last point of a polygon moves both.
-- Choosing a background for a line whose ends meet makes it a polygon (`actionChangeBackgroundColor`).
-
-OLD SOURCE, at commit bab6b59
-- frontend/packages/xdraw/actions/actionLinearEditor.tsx
-- frontend/packages/xdraw/actions/actionProperties.tsx
-- frontend/packages/element/src/shape.ts
-- frontend/packages/element/src/linearElementEditor.ts
-- frontend/packages/element/src/typeChecks.ts
-
-WHERE IT GOES
-- The rule in `backend/internal/domain/editor/`, next to the other changes of lines in `handles.go`. The button in the actions section of `backend/internal/adapter/primary/ui/panel.go`.
-
-WHAT TO TEST
-- close a line of 3 and of 5 points
-- break it again
-- drag its first point
-- background on an open line and on a closed one
-- two lines, one of them closed
-
-TAKE CARE
-- With too few points it can't be a polygon: see `canBecomePolygon`.
-
-OTHER TASKS
-It builds on: 1.6, which is done.
-
-DONE WHEN
-- The app does all of the above, and looks like the old app.
-- What can be recorded is in cases.json and passes on the editor and in the window. The rest has tables of tests.
-- `task check` passes, with no test removed, skipped or weakened.
-- ROADMAP.md and this prompt are updated in the same commit, as roadmap/README.md says.
-Then tell what you did, what you checked and how, and what is still different.
-```
 
 ## 1.8 Text at the end of an arrow
 

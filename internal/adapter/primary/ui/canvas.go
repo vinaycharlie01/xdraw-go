@@ -286,7 +286,7 @@ func (a *App) points(p *ui.Painter) {
 	last := len(points) - 1
 	for i, at := range points {
 		radius, chosen := float32(pointRadius), slices.Contains(picked, i)
-		polygon := edited != nil && edited.Polygon && i == last
+		polygon := e.Selection()[0].Polygon && i == last // the ends are one
 		if edited != nil {
 			radius = editor.PointSize
 			chosen = chosen || polygon && slices.Contains(picked, 0)

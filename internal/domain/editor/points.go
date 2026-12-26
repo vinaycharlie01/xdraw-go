@@ -326,16 +326,11 @@ func (e *Editor) closeLine() {
 	el := e.Edited()
 	points := slices.Clone(el.Points)
 	last := len(points) - 1
-	if len(points) < 4 || geom.Distance(points[0], points[last]) > closing {
-		if slices.Contains(e.picking.points, last) {
-			points[last] = points[0]
-		}
-		points = append(points, points[0])
-	} else {
+	if len(points) < 4 && slices.Contains(e.picking.points, last) {
 		points[last] = points[0]
 	}
 	e.changeOne(el.ID, func(el *element.Element) { el.Polygon = true })
-	e.setLine(points)
+	e.setLine(polygonOf(points))
 }
 
 // boxingPoints picks the points in a box, besides those that are.

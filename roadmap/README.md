@@ -76,6 +76,7 @@ Add rows at the end of the file **in `../xdraw-old`**, with an empty result:
 | --- | --- |
 | `click rectangle` | Clicks a tool of the toolbar, or `lock` |
 | `choose sharp-arrow` | Clicks what has this `data-testid`, such as a button of the panel |
+| `choose break-polygon` | Breaks the selected polygons with the button of the panel, which has no `data-testid` |
 | `choose arrowhead_end circle` | Opens the picker of an end of an arrow, picks an arrowhead or `none`, and closes it. The other end is `arrowhead_start` |
 | `key a`, `key Enter` | Presses and releases a key, named as in `KeyboardEvent.key` |
 | `type hello` | Types a text |

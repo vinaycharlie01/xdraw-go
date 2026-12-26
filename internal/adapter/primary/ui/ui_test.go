@@ -155,6 +155,7 @@ func (w *window) label(t *testing.T, name string) string {
 // panel are the labels of the buttons of the panel, by their names in the cases.
 var panel = map[string]string{
 	"sharp-arrow": "Sharp arrow", "round-arrow": "Curved arrow", "elbow-arrow": "Elbow arrow", "strokeWidth-bold": "Extra bold",
+	"break-polygon": "Break polygon", "color-top-pick-#ffc9c9": "Background #ffc9c9", "color-top-pick-#b2f2bb": "Background #b2f2bb", "color-top-pick-transparent": "Background transparent",
 }
 
 // chooseHead opens the picker of an end, picks an arrowhead and closes it.
@@ -350,6 +351,7 @@ func TestLook(t *testing.T) {
 		{"points hover", append(crooked, "ctrl Enter", "move 500,300")},
 		{"points polygon", []string{"key l", "tap 300,300", "move 400,200", "tap 400,200", "move 500,300", "tap 500,300", "move 300,300", "tap 300,300", "ctrl Enter", "tap 300,300"}},
 		{"points box", append(crooked, "ctrl Enter", "shift+press 413,201 450,260 550,340")},
+		{"polygon", []string{"key l", "tap 300,300", "move 400,200", "tap 400,200", "move 500,300", "tap 500,300", "key Escape", "choose color-top-pick-#ffc9c9", "move 800,650"}},
 		{"box", []string{"key r", "drag 400,300 500,350 600,420", "click selection", "drag 300,250 400,300 500,500"}},
 		{"guides move", []string{"key r", "drag 300,250 350,300 400,330", "key r", "drag 600,500 650,530 720,560", "alt s", "press 660,530 640,520 463,363"}},
 		{"guides gap", []string{

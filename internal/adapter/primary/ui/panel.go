@@ -37,8 +37,8 @@ var (
 
 // sections are the parts of the panel.
 type sections struct {
-	stroke, background, fill, width, dash, rough, edges, arrows, text, align, opacity, selected, many, grouped bool
-	line                                                                                                       string // names the button that edits the points of a line, or ""
+	stroke, background, fill, width, dash, rough, edges, arrows, text, align, opacity, selected, many, grouped, polygon bool
+	line                                                                                                                string // names the button that edits the points of a line, or ""
 }
 
 // look is what the panel shows. The opacity isn't in it, as the panel would be
@@ -90,6 +90,7 @@ func sectionsOf(e *editor.Editor) sections {
 			p.line = "labels.lineEditor.editArrow"
 		}
 	}
+	p.polygon = e.CanBreakPolygon()
 	p.rough = p.dash
 	p.align = any("text") || labels
 	p.fill = p.background && !any("stickynote") && !color.IsTransparent(e.Style().Background)
@@ -152,6 +153,15 @@ func pick[T comparable](a *App, name string, now T, set func(*editor.Editor, T),
 	})
 }
 
+// restyle changes the style of what is selected, and of what is drawn next.
+func (a *App) restyle(change func(*editor.Style)) func() {
+	return a.act(func(e *editor.Editor) {
+		next := e.Style()
+		change(&next)
+		e.Restyle(next)
+	})
+}
+
 func row(content func()) { ui.Row().Style(s.Gap(8)).Children(content) }
 
 func (a *App) square(b button) {
@@ -196,9 +206,17 @@ func (a *App) sections(l look) {
 			choice[float64]{"rough-cartoonist", say("labels.cartoonist"), element.Cartoonist})
 	}
 	if l.edges {
-		choices(a, say("labels.edges"), now.Round, func(n *editor.Style, v bool) { n.Round = v },
-			choice[bool]{"edge-sharp", say("labels.sharp"), false},
-			choice[bool]{"edge-round", say("labels.round"), true})
+		section(say("labels.edges"), func() {
+			row(func() {
+				for _, c := range []choice[bool]{{"edge-sharp", say("labels.sharp"), false}, {"edge-round", say("labels.round"), true}} {
+					a.square(button{icon: c.icon, label: c.label, on: c.value == now.Round, click: a.restyle(func(n *editor.Style) { n.Round = c.value })})
+				}
+				if l.polygon {
+					ui.Box().Style(s.Grow(1))
+					a.square(button{icon: "polygon", label: say("labels.polygon.breakPolygon"), on: true, click: a.act((*editor.Editor).BreakPolygon)})
+				}
+			})
+		})
 	}
 	if l.arrows {
 		pick(a, say("labels.arrowtypes"), l.arrow, (*editor.Editor).SetArrowType,
@@ -289,11 +307,7 @@ func (a *App) colors(name, picker, now string, picks []string, set func(*editor.
 	section(name, func() {
 		ui.Box().Style(s.Height(pickHeight), s.Shrink(0)).Children(func() {
 			for i, c := range picks {
-				swatch(name+" "+c, c, float32(pickStep*i), 2, pickSize, c == now, a.act(func(e *editor.Editor) {
-					next := e.Style()
-					set(&next, c)
-					e.Restyle(next)
-				}))
+				swatch(name+" "+c, c, float32(pickStep*i), 2, pickSize, c == now, a.restyle(func(n *editor.Style) { set(n, c) }))
 			}
 			divider(137, 5, 16)
 			swatch(name, now, 145, 0, pickHeight, false, func() { a.toggle(picker) })

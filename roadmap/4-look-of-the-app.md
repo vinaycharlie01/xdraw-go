@@ -332,6 +332,7 @@ WHAT IT DOES
 - Ctrl+/ and Ctrl+Shift+P open it. Ctrl+P only shows a message with the right shortcut (`commandPalette.shortcutHint`).
 - Actions are grouped into App, Export, Tools, Editor, Elements, Links and Library, with icons and shortcuts. Only those that can be used now show. The last one used is on top.
 - Typing filters, also by other words for the same (`keywords`). Arrow keys, Enter and Escape work.
+- "Convert to polygon" is only here, not in the panel: see `actionTogglePolygon`. The rule is in `internal/domain/editor/polygon.go`.
 
 OLD SOURCE, at commit bab6b59
 - frontend/packages/xdraw/components/CommandPalette/CommandPalette.tsx
