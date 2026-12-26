@@ -11,7 +11,11 @@ import (
 
 const (
 	workspaceCookie = "xdraw-workspace"
-	workspacePath   = "/api/v1/workspace"
+	// hostPrefix has browsers refuse the cookie from any host but this one.
+	// Otherwise a page of another subdomain could give the browser a workspace
+	// that it can read.
+	hostPrefix    = "__Host-"
+	workspacePath = "/api/v1/workspace"
 	// workspaceAge is the longest that browsers keep a cookie.
 	workspaceAge = 400 * 24 * 60 * 60
 	maxSettings  = 256 << 10
@@ -21,6 +25,16 @@ const (
 
 var errNoWorkspace = errors.New("no workspace")
 
+// cookiePlace returns the name and path of the cookie. Only with https can it
+// have the prefix, which also needs the path to be the root. A cookie without
+// the prefix is then ignored, as anyone could have set it.
+func cookiePlace(r *http.Request) (name, path string) {
+	if scheme(r) == "https" {
+		return hostPrefix + workspaceCookie, "/"
+	}
+	return workspaceCookie, workspacePath
+}
+
 // openWorkspace gives the browser a workspace if it has none. Scripts can't
 // read the cookie, and other sites can't make the browser send it.
 func (s *server) openWorkspace(w http.ResponseWriter, r *http.Request) {
@@ -28,8 +42,9 @@ func (s *server) openWorkspace(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		id = s.Workspaces.Create()
 	}
+	name, path := cookiePlace(r)
 	http.SetCookie(w, &http.Cookie{ //nolint:gosec // Secure whenever the browser uses https
-		Name: workspaceCookie, Value: id, Path: workspacePath, MaxAge: workspaceAge,
+		Name: name, Value: id, Path: path, MaxAge: workspaceAge,
 		HttpOnly: true, Secure: scheme(r) == "https", SameSite: http.SameSiteStrictMode,
 	})
 	w.Header().Set("Cache-Control", never)
@@ -37,7 +52,8 @@ func (s *server) openWorkspace(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *server) workspace(r *http.Request) (string, error) {
-	c, err := r.Cookie(workspaceCookie)
+	name, _ := cookiePlace(r)
+	c, err := r.Cookie(name)
 	if err != nil || !s.Workspaces.Valid(c.Value) {
 		return "", errNoWorkspace
 	}

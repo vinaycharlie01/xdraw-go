@@ -45,7 +45,7 @@ The AI answers with server-sent events while it writes.
 
 ### Workspaces
 
-What the web app keeps for a person is on the server, not in the browser. There are no accounts: the browser gets a random id in a cookie that scripts can't read and other sites can't use. Without the cookie, as in another browser or after deleting cookies, there is a new, empty workspace. The browser drops it 400 days after the last visit. Those who run the server can read workspaces. Images that a drawing no longer uses stay on the server.
+What the web app keeps for a person is on the server, not in the browser. There are no accounts: the browser gets a random id in a cookie that scripts can't read and other sites can't use. Over `https://` no other subdomain can set it either, so a proxy in front must send `X-Forwarded-Proto: https`. Without the cookie, as in another browser or after deleting cookies, there is a new, empty workspace. The browser drops it 400 days after the last visit. Those who run the server can read workspaces. Images that a drawing no longer uses stay on the server.
 
 Whoever knows the id of a room can write to it. There are no accounts and no limit on how much is stored, so don't open the server to the internet without a proxy that limits requests.
 

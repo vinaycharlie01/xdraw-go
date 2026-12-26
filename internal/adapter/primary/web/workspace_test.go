@@ -41,6 +41,38 @@ func TestWorkspaceCookie(t *testing.T) {
 	}
 }
 
+// TestPlantedWorkspace is what a page of another subdomain can do: set a cookie
+// for the whole domain, with a workspace that it can read. Browsers let no
+// other host set one whose name starts with __Host-.
+func TestPlantedWorkspace(t *testing.T) {
+	const https = "X-Forwarded-Proto"
+	c, _ := newClient(t)
+	planted := "xdraw-workspace=" + openWorkspace(c).Value
+	mine := openWorkspace(c, https, "https")
+	if mine.Name != "__Host-xdraw-workspace" || mine.Path != "/" || mine.Domain != "" || !mine.Secure || !mine.HttpOnly || mine.SameSite != http.SameSiteStrictMode {
+		t.Fatalf("cookie %+v", mine)
+	}
+	kept := mine.Name + "=" + mine.Value
+	if got := openWorkspace(c, https, "https", "Cookie", planted); strings.HasSuffix(planted, got.Value) {
+		t.Error("the planted workspace is opened")
+	}
+	for _, cookies := range []string{kept, planted + "; " + kept, kept + "; " + planted} {
+		if got := openWorkspace(c, https, "https", "Cookie", cookies); got.Value != mine.Value {
+			t.Errorf("with %s it is another workspace", cookies)
+		}
+	}
+	for _, r := range []request{
+		{name: "planted", method: "GET", headers: []string{https, "https", "Cookie", planted}, status: 401},
+		{name: "own", method: "GET", headers: []string{https, "https", "Cookie", kept}, status: 204},
+		{name: "own without https", method: "GET", headers: []string{"Cookie", kept}, status: 401},
+	} {
+		t.Run(r.name, func(t *testing.T) {
+			r.url = drawingURL
+			client{t, c.h}.expect(r)
+		})
+	}
+}
+
 func TestWorkspace(t *testing.T) {
 	const (
 		settings = workspacePath + "/settings"
