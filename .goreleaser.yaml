@@ -1,0 +1,46 @@
+# Releases xdraw-mcp-go, and adds the disk image of the desktop app, which
+# .github/workflows/release.yml has built before.
+version: 2
+
+project_name: xdraw-mcp-go
+
+builds:
+  - main: ./cmd/xdraw-mcp-go
+    binary: xdraw-mcp-go
+    env: [CGO_ENABLED=0]
+    goos: [darwin, linux]
+    goarch: [amd64, arm64]
+    flags: [-trimpath]
+    ldflags: [-s -w]
+
+archives:
+  - formats: [tar.gz]
+    name_template: "{{ .ProjectName }}_{{ .Os }}_{{ .Arch }}"
+
+checksum:
+  name_template: checksums.txt
+  extra_files:
+    - glob: ./bin/desktop/*.dmg
+
+release:
+  prerelease: auto
+  extra_files:
+    - glob: ./bin/desktop/*.dmg
+
+changelog:
+  filters:
+    exclude: ["^docs:", "^test:", "^ci:", "^Merge "]
+
+brews:
+  - repository:
+      owner: vinaycharlie01
+      name: homebrew-tap
+      token: "{{ .Env.HOMEBREW_TAP_GITHUB_TOKEN }}"
+    directory: Formula
+    homepage: https://github.com/vinaycharlie01/xdraw-go
+    description: MCP server that lets AI apps draw in .xdraw files
+    license: MIT
+    skip_upload: auto # not for prereleases
+    install: bin.install "xdraw-mcp-go"
+    test: |
+      assert_match "Usage: xdraw-mcp-go", shell_output("#{bin}/xdraw-mcp-go -h 2>&1")

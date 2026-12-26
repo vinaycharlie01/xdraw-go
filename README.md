@@ -28,7 +28,18 @@
 
 The web app this began as had more, such as live collaboration and AI. The [roadmap](ROADMAP.md) lists what is still missing. Its TypeScript is in the history of this repository.
 
-## Run it
+## Install it
+
+With [Homebrew](https://brew.sh):
+
+```bash
+brew install --cask vinaycharlie01/tap/xdraw    # the desktop app, on macOS 13 or newer
+brew install vinaycharlie01/tap/xdraw-mcp-go    # the MCP server, on macOS and Linux
+```
+
+The app is not notarized by Apple yet, so macOS blocks it the first time. Open it once, then choose "Open Anyway" in System Settings > Privacy & Security.
+
+## Run it from source
 
 It needs [Go](https://go.dev/dl/) 1.27 or newer and, to build with the commands below, [Task](https://taskfile.dev/installation/). On Linux it also needs GTK 4.14 or newer: `libgtk-4-1` on Debian and Ubuntu, `gtk4` on Fedora and Arch.
 
@@ -44,13 +55,13 @@ Without Task: `cd backend && go run ./cmd/xdraw-app`.
 
 ## Draw with an AI
 
-`xdraw-mcp-go` is an [MCP](https://modelcontextprotocol.io) server: it lets Claude and other AI apps draw in `.xdraw` files, by the same rules as the desktop app. It is one program in Go, without a window, and has no AI or key of its own. Build it in the folder of this repository:
+`xdraw-mcp-go` is an [MCP](https://modelcontextprotocol.io) server: it lets Claude and other AI apps draw in `.xdraw` files, by the same rules as the desktop app. It is one program in Go, without a window, and has no AI or key of its own. [Install it](#install-it) with Homebrew, or build it in the folder of this repository:
 
 ```bash
 go build -o bin/ ./cmd/xdraw-mcp-go
 ```
 
-Then tell the AI app to start it, with the folder for the drawings. Nothing outside of that folder is read or written.
+Then tell the AI app to start it, with the folder for the drawings. Nothing outside of that folder is read or written. With Homebrew, the command is `xdraw-mcp-go`, and `which xdraw-mcp-go` prints its full path, which some apps need.
 
 - Claude Code: `claude mcp add xdraw -- /path/to/bin/xdraw-mcp-go -folder /path/to/drawings`
 - Claude Desktop, in `claude_desktop_config.json`, and Cursor, in `.cursor/mcp.json`:
@@ -119,6 +130,17 @@ The window only passes on input and paints. The editor decides what happens, whi
 ![Requests go through web or socketio to a service, and from there to the AI, the fonts, a folder or PostgreSQL](docs/architecture/server.png)
 
 The diagrams were drawn with Xdraw. Open the `.xdraw` files in [docs/architecture](docs/architecture) to change them. [The backend's README](backend/README.md#architecture) says which package may import which.
+
+## Releasing
+
+GitHub Actions builds every release. Push a tag from `main`:
+
+```bash
+git tag v1.2.0
+git push origin v1.2.0
+```
+
+[The workflow](.github/workflows/release.yml) builds the desktop app and the MCP server, makes the GitHub release, and updates both in the [Homebrew tap](https://github.com/vinaycharlie01/homebrew-tap). It needs the secret `HOMEBREW_TAP_GITHUB_TOKEN`, a token that can write to the tap. A tag such as `v1.2.0-rc.1` makes a prerelease and leaves the tap alone.
 
 ## Contributing
 

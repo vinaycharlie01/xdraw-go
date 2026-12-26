@@ -1,0 +1,8 @@
+{
+  "name": "Xdraw",
+  "identifier": "io.github.vinaycharlie01.xdraw",
+  "license": "MIT",
+  "icon": "resources/icon.png",
+  "main": "./cmd/xdraw-app",
+  "macos": { "minimumSystemVersion": "13.0" }
+}
