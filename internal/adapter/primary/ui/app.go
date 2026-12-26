@@ -59,6 +59,7 @@ type App struct {
 	message *ui.Signal[string]
 	cursor  *ui.Signal[s.CursorShape]
 	canvas  ui.Element
+	overlay ui.Element // over everything else, for the eraser
 	field   ui.Element // over the text being typed
 	context *ui.Context
 
@@ -66,6 +67,9 @@ type App struct {
 	mods    editor.Modifiers
 	clicks  int // of the press that is going on
 	pressed bool
+	over    bool       // the pointer is over the canvas
+	erased  bool       // whether the circle of the eraser was shown last
+	marks   int        // of the eraser that were shown last
 	seen    int        // the revision that was shown last
 	busy    bool       // whether a gesture was going on then
 	lit     geom.Point // the point of a line that glows
@@ -168,6 +172,14 @@ func (a *App) show() {
 		a.lit = lit
 		a.canvas.Repaint()
 	}
+	if now := a.erases(); now || a.erased {
+		a.erased = now
+		a.overlay.Repaint()
+	}
+	if now := a.editor.Marks(); now != a.marks {
+		a.marks = now
+		a.canvas.Repaint()
+	}
 	changed, pressed := a.seen != a.editor.Revision(), a.busy != a.editor.Pressed()
 	if !changed && !pressed {
 		return
@@ -208,6 +220,10 @@ func (a *App) View() {
 			Draw(a.paint).
 			OnPointer(a.point).
 			OnPointerMove(func(x, y float32) { a.move(pixel(x, y), a.held()) }).
+			OnHover(func(in bool) {
+				a.over = in
+				a.overlay.Repaint()
+			}).
 			OnScroll(a.scroll).
 			OnPinch(a.pinch).
 			OnKey(a.key).
@@ -229,6 +245,7 @@ func (a *App) View() {
 		a.mainMenu()
 		a.toast()
 		a.tooltip()
+		a.eraser()
 	})
 	size := a.canvas.Size()
 	ui.Effect(func() {
@@ -434,6 +451,8 @@ func (a *App) cursorShape() s.CursorShape {
 		return s.CursorGrab
 	case t == tool.Text:
 		return s.CursorText
+	case t == tool.Eraser:
+		return s.CursorNone // a circle is drawn in its place
 	case t != tool.Selection:
 		return s.CursorCrosshair
 	}

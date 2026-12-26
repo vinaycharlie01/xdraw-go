@@ -24,8 +24,6 @@ const (
 	frameRadius   = 8
 	frameNameSize = 14
 	labelPadding  = 5
-	// erased is how visible what the eraser touched still is.
-	erased = 0.2
 
 	stickyShadow, stickyEdge = 0.16, 0.08
 	stickyFooterSize         = 12
@@ -58,7 +56,7 @@ func newPainter(fonts port.Typesetter, now time.Time) *painter {
 }
 
 // elements draws a drawing. The painter's plane is the canvas.
-func (d *painter) elements(p *ui.Painter, elements []*element.Element, files map[string]drawing.File, zoom float64, visible element.Bounds, faded func(id string) float64) {
+func (d *painter) elements(p *ui.Painter, elements []*element.Element, files map[string]drawing.File, zoom float64, visible element.Bounds, faded func(*element.Element) float64) {
 	d.p, d.m, d.files, d.zoom, d.visible = p, element.NewMap(elements), files, zoom, visible
 	if dark := p.Theme().Dark; dark != d.dark {
 		d.dark = dark
@@ -76,7 +74,7 @@ func (d *painter) elements(p *ui.Painter, elements []*element.Element, files map
 			continue // drawn with what it belongs to
 		}
 		draw := func() {
-			opacity := faded(el.ID)
+			opacity := faded(el)
 			d.element(el, opacity)
 			if label := d.m.BoundText(el); label != nil {
 				d.element(label, opacity)

@@ -2,19 +2,19 @@
 
 What the desktop app in Go has of the web app it replaces, and what is still missing. The goal is the same features, look and behavior. The list was made from the source of the web app: its actions, tools, shortcuts, menus and dialogs.
 
-**80 features are pending.** They are done one by one, from top to bottom.
+**79 features are pending.** They are done one by one, from top to bottom.
 
 | Phase | Done | Pending |
 | --- | --- | --- |
 | [1. Arrows and lines](#1-arrows-and-lines) | 7 | 4 |
 | [2. Selecting and arranging](#2-selecting-and-arranging) | 1 | 14 |
-| [3. Shapes, text and style](#3-shapes-text-and-style) | 0 | 20 |
+| [3. Shapes, text and style](#3-shapes-text-and-style) | 1 | 19 |
 | [4. Look of the app](#4-look-of-the-app) | 1 | 17 |
 | [5. Files and clipboard](#5-files-and-clipboard) | 0 | 11 |
 | [6. Library, charts and diagrams](#6-library-charts-and-diagrams) | 0 | 4 |
 | [7. Working together](#7-working-together) | 0 | 6 |
 | [8. AI and the web](#8-ai-and-the-web) | 0 | 4 |
-| **Total** | **9** | **80** |
+| **Total** | **10** | **79** |
 
 S, M and L are the sizes of the work: small, medium, large. The names after it are where the feature is in the old source, under `frontend/packages` or `frontend/xdraw-app` of commit `bab6b59`.
 
@@ -85,7 +85,7 @@ First, as most drawings use them.
 - [ ] [**3.16**](roadmap/3-shapes-text-and-style.md#316-links) Links on elements, and to other elements (Ctrl+K) · M · `hyperlink`, `ElementLinkDialog.tsx`
 - [ ] [**3.17**](roadmap/3-shapes-text-and-style.md#317-flowcharts-from-the-keyboard) Flowcharts from the keyboard (Ctrl+arrows, Alt+arrows) · M · `element/flowchart.ts`
 - [ ] [**3.18**](roadmap/3-shapes-text-and-style.md#318-laser-pointer) Laser pointer (K) · M · `laserTrails.ts`
-- [ ] [**3.19**](roadmap/3-shapes-text-and-style.md#319-trail-of-the-eraser) Trail behind the eraser · S · `eraser/index.ts`
+- [x] **3.19** Trail behind the eraser · S · `eraser/index.ts`
 - [ ] [**3.20**](roadmap/3-shapes-text-and-style.md#320-text-tool) Text tool: drag for a text of a fixed width, and show what a click would label or edit · M · `App.textTool.ts`
 
 ## 4. Look of the app
@@ -152,7 +152,7 @@ The server part of AI exists.
 
 ## Done
 
-910 of 921 recorded cases give the same result as in the old app. They cover the features below and those ticked above, not the pending ones. The other 11 are under [Different on purpose](#different-on-purpose).
+943 of 954 recorded cases give the same result as in the old app. They cover the features below and those ticked above, not the pending ones. The other 11 are under [Different on purpose](#different-on-purpose).
 
 **Tools**
 
@@ -174,6 +174,7 @@ The server part of AI exists.
 - [x] Arrows that attach to shapes and follow them; sharp, curved and elbow ones, to choose in the panel or with `A`
 - [x] Arrowheads for both ends of an arrow, with a key for most of them
 - [x] Elbow arrows that go around shapes, snap to the middles of sides, and have segments to drag, pin and release
+- [x] Erase by dragging: what will go is faint until the release, Alt (Option on a Mac) spares it again, and a trail follows the pointer
 - [x] Undo and redo
 - [x] Copy, cut and paste elements and plain text
 

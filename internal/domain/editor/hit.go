@@ -16,8 +16,6 @@ const (
 	reach = 0.85 * (2*2*handleSpacing - 0.00001)
 	// flat is how many straight lines stand for a curve.
 	flat = 12
-	// a stroke is erased from further away than other elements
-	eraserReach, minEraserReach = 5, 2.25
 )
 
 // threshold is how far from an outline a click still hits it.
@@ -154,16 +152,6 @@ func (s shape) includes(p geom.Point) bool {
 	return false
 }
 
-// segmentDistance is how close a straight line comes to the outline.
-func (s shape) segmentDistance(l geom.Segment) float64 {
-	l = l.Rotate(-s.angle, s.center)
-	points, d := s.polygon(), math.Inf(1)
-	for i := range len(points) - 1 {
-		d = math.Min(d, geom.SegmentDistance(l, geom.Segment{points[i], points[i+1]}))
-	}
-	return d
-}
-
 // solid tells whether the inside of an element counts as the element.
 func solid(m element.Map, el *element.Element) bool {
 	filled := !color.IsTransparent(el.BackgroundColor)
@@ -241,22 +229,4 @@ func (e *Editor) inSelection(p geom.Point) bool {
 	b := m.CommonBounds(selected)
 	margin := reach / e.view.Zoom
 	return b[0]-margin <= p[0] && p[0] <= b[2]+margin && b[1]-margin <= p[1] && p[1] <= b[3]+margin
-}
-
-// erases tells whether the eraser, moved along a line, reaches an element.
-func (e *Editor) erases(m element.Map, el *element.Element, l geom.Segment) bool {
-	margin := el.StrokeWidth / 2
-	if el.Type == element.FreeDraw {
-		margin = math.Max(minEraserReach, eraserReach/e.view.Zoom)
-	}
-	b := m.Bounds(el)
-	near := element.Bounds{
-		min(l[0][0], l[1][0]) - margin, min(l[0][1], l[1][1]) - margin,
-		max(l[0][0], l[1][0]) + margin, max(l[0][1], l[1][1]) + margin,
-	}
-	if near[0] > b[2]+margin || near[2] < b[0]-margin || near[1] > b[3]+margin || near[3] < b[1]-margin {
-		return false
-	}
-	s := outline(m, el)
-	return (solid(m, el) || el.Type == element.FreeDraw) && s.includes(l[1]) || s.segmentDistance(l) <= margin
 }

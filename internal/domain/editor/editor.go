@@ -52,7 +52,7 @@ type Editor struct {
 	near      *Attachment // what the arrow being drawn or bent would be attached to
 	bent      bool        // an arrow, by the pressed pointer
 	dragging  bool        // what is selected, by the pressed pointer
-	erasing   map[string]bool
+	erasing   erasing
 	picking   picking
 	writing   *writing
 	style     Style
@@ -108,9 +108,6 @@ func (e *Editor) Selection() []*element.Element {
 	}
 	return out
 }
-
-// Erasing tells whether an element goes when the eraser is released.
-func (e *Editor) Erasing(id string) bool { return e.erasing[id] }
 
 // Box is the selection box being drawn, or nil.
 func (e *Editor) Box() *element.Bounds { return e.box }

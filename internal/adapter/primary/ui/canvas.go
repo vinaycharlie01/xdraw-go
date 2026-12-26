@@ -31,9 +31,9 @@ func (a *App) paint(p *ui.Painter, r ui.Rect) {
 	zoom := float32(v.Zoom)
 	from, to := v.Scene(geom.Point{}), v.Scene(geom.Point{float64(r.W), float64(r.H)})
 	p.Transform(ui.Matrix{A: zoom, D: zoom, X: float32(v.Scroll[0]) * zoom, Y: float32(v.Scroll[1]) * zoom}, func() {
-		a.painter.elements(p, e.Elements(), e.Files(), v.Zoom, element.Bounds{from[0], from[1], to[0], to[1]}, func(id string) float64 {
-			if e.Erasing(id) {
-				return erased
+		a.painter.elements(p, e.Elements(), e.Files(), v.Zoom, element.Bounds{from[0], from[1], to[0], to[1]}, func(el *element.Element) float64 {
+			if e.Erasing(el) {
+				return faint
 			}
 			return 1
 		})

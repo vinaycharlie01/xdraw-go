@@ -47,7 +47,7 @@ func (e *Editor) Down(at geom.Point, m Modifiers, middle bool) {
 		case tool.Freedraw:
 			e.gesture = e.sketching(p)
 		case tool.Eraser:
-			e.gesture = e.erase(p, m)
+			e.gesture = e.erase(at, m)
 		case tool.Text:
 			e.gesture = gesture{move: func(geom.Point, Modifiers) {}, up: func(at geom.Point, _ Modifiers) {
 				e.gesture = gesture{}
@@ -531,37 +531,6 @@ func (e *Editor) finish(id string) {
 	}
 	e.done(e.find(id))
 	e.capture()
-}
-
-func (e *Editor) erase(from geom.Point, m Modifiers) gesture {
-	e.erasing = map[string]bool{}
-	last := from
-	move := func(at geom.Point, m Modifiers) {
-		p := e.view.Scene(at)
-		all := e.byID()
-		for _, el := range e.now.elements {
-			if el.Locked || e.erasing[el.ID] != m.Alt || !e.erases(all, el, geom.Segment{last, p}) {
-				continue
-			}
-			for id := range e.together(el) {
-				e.erasing[id] = !m.Alt
-			}
-		}
-		last = p
-	}
-	move(e.view.Pixel(from), m)
-	return gesture{move: move, up: func(at geom.Point, m Modifiers) {
-		move(at, m)
-		gone := without(e.erasing, nil)
-		for id, on := range e.erasing {
-			if !on {
-				delete(gone, id)
-			}
-		}
-		e.erasing = nil
-		e.remove(gone)
-		e.capture()
-	}}
 }
 
 // together are an element, its label or what it is the label of, and the rest

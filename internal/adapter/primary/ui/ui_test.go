@@ -88,7 +88,8 @@ type window struct {
 	app     *App
 	desk    *desk
 	chooser *chooser
-	end     geom.Point // where the last step left the pointer
+	end     geom.Point     // where the last step left the pointer
+	clock   *time.Duration // how far the time goes on whenever it is asked for
 }
 
 func typesetter(t *testing.T) *fonts.Fonts {
@@ -106,7 +107,7 @@ func open(t *testing.T, f *fonts.Fonts, d *desk) *window {
 	if err != nil {
 		t.Fatal(err)
 	}
-	n, now := 0, time.Unix(1_700_000_000, 0)
+	n, now, step := 0, time.Unix(1_700_000_000, 0), 40*time.Millisecond
 	c := &chooser{saved: map[string][]byte{}}
 	a, err := New(Config{
 		Texts: texts, Fonts: f, Desk: d, Chooser: c,
@@ -114,13 +115,13 @@ func open(t *testing.T, f *fonts.Fonts, d *desk) *window {
 		Source: editor.Source{
 			ID:     func() string { n++; return "id" + strconv.Itoa(n) },
 			Random: func() float64 { n++; return float64(n) },
-			Now:    func() time.Time { now = now.Add(40 * time.Millisecond); return now },
+			Now:    func() time.Time { now = now.Add(step); return now },
 		},
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
-	w := &window{Tester: ui.NewTester(a.View, editortest.Width, editortest.Height), app: a, desk: d, chooser: c}
+	w := &window{Tester: ui.NewTester(a.View, editortest.Width, editortest.Height), app: a, desk: d, chooser: c, clock: &step}
 	t.Cleanup(w.Close)
 	return w
 }
