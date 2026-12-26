@@ -1,0 +1,22 @@
+name: Docker
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build -t xdraw .
+      - name: Check that it starts
+        run: |
+          docker run -d -p 3002:3002 xdraw
+          curl --fail --retry 10 --retry-delay 1 --retry-all-errors http://localhost:3002/healthz
+          curl --fail --output /dev/null http://localhost:3002/libraries

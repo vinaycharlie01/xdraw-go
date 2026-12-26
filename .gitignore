@@ -1,0 +1,15 @@
+.DS_Store
+.env.development.local
+.env.local
+.env.production.local
+.env.test.local
+.envrc
+.idea
+.vscode
+*.log
+coverage
+.task
+.claude
+
+/backend/bin/
+/backend/data/

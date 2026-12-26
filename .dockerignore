@@ -1,0 +1,6 @@
+*
+!backend/
+
+backend/bin
+backend/data
+**/.env*.local

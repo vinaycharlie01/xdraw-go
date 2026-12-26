@@ -1,0 +1,61 @@
+name: Backend
+
+on:
+  push:
+    branches: [master, "claude/**"]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        task: [build, test-race]
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_HOST_AUTH_METHOD: trust
+        ports:
+          - 5432:5432
+        options: --health-cmd "pg_isready -h 127.0.0.1" --health-interval 2s --health-retries 30
+    env:
+      TEST_DATABASE_URL: postgres://postgres@127.0.0.1:5432/postgres?sslmode=disable
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: backend/go.mod
+          cache-dependency-path: backend/go.sum
+      - uses: arduino/setup-task@v2
+        with:
+          version: 3.54.0
+          repo-token: ${{ secrets.GITHUB_TOKEN }}
+      - name: Install what the window draws with
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends libgtk-4-1
+      - run: task ${{ matrix.task }}
+
+  lint:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: backend/go.mod
+          cache-dependency-path: backend/go.sum
+      - uses: golangci/golangci-lint-action@v7
+        with:
+          version: v2.14.0
+          working-directory: backend
+      - uses: sqlc-dev/setup-sqlc@v4
+        with:
+          sqlc-version: 1.32.0
+      - name: Check that the database code is up to date
+        run: sqlc diff
+        working-directory: backend/internal/adapter/secondary/postgres

@@ -1,0 +1,141 @@
+diff --git a/backend/tools/uiparity/play.go b/backend/tools/uiparity/play.go
+index b59389a..c2c2474 100644
+--- a/backend/tools/uiparity/play.go
++++ b/backend/tools/uiparity/play.go
+@@ -50,6 +50,8 @@ var modifiers = map[string]chromedp.Modifier{
+ //	double x,y              click it twice
+ //	move x,y
+ //	drag x,y x,y…           press at the first point, release at the last
++//	press x,y x,y…          the same, but don't release
++//	drop x,y x,y…           go on after press, and release at the last point
+ //	wheel x,y dx,dy
+ func parse(step string) (action, error) {
+ 	verb, what, _ := strings.Cut(step, " ")
+@@ -74,6 +76,10 @@ func parse(step string) (action, error) {
+ 			return nil, wrong
+ 		}
+ 		return drag([]point{at}, held), nil
++	case "choose":
++		return chromedp.Func(func(ctx context.Context, t *chromedp.Target) error {
++			return chromedp.Do(ctx, chromedp.Evaluate[chromedp.Void](fmt.Sprintf("document.querySelector('[data-testid=%q]').click()", what)), chromedp.Sleep(frame))
++		}), nil
+ 	case "key":
+ 		return steps(key(input.DispatchKeyEventTypeRawKeyDown, what, held), key(input.DispatchKeyEventTypeKeyUp, what, held)), nil
+ 	case "type":
+@@ -90,9 +96,13 @@ func parse(step string) (action, error) {
+ 	case verb == "double" && len(points) == 1:
+ 		return steps(drag(points, held), click(points[0], 2)), nil
+ 	case verb == "tap" && len(points) == 1, verb == "drag" && len(points) > 1:
+-		return drag(points, held), nil
++		return holding(held, drag(points, held)), nil
++	case verb == "press" && len(points) > 0:
++		return holding(held, steps(pressing(points, held)...)), nil
++	case verb == "drop" && len(points) > 0:
++		return holding(held, steps(dropping(points, held)...)), nil
+ 	case verb == "move" && len(points) == 1:
+-		return steps(mouse(input.DispatchMouseEventTypeMouseMoved, points[0], held, false), chromedp.Sleep(frame)), nil
++		return holding(held, steps(mouse(input.DispatchMouseEventTypeMouseMoved, points[0], held, false), chromedp.Sleep(frame))), nil
+ 	case verb == "wheel" && len(points) == 2:
+ 		return wheel(points[0], points[1], held), nil
+ 	}
+@@ -122,15 +132,27 @@ func steps(actions ...action) action {
+ 
+ // drag presses the button at the first point and releases it at the last.
+ func drag(points []point, held chromedp.Modifier) action {
+-	last := points[len(points)-1]
+-	actions := []action{
++	released := mouse(input.DispatchMouseEventTypeMouseReleased, points[len(points)-1], held, false)
++	return steps(append(pressing(points, held), released)...)
++}
++
++func pressing(points []point, held chromedp.Modifier) []action {
++	return append([]action{
+ 		mouse(input.DispatchMouseEventTypeMouseMoved, points[0], held, false), chromedp.Sleep(frame),
+ 		mouse(input.DispatchMouseEventTypeMousePressed, points[0], held, true), chromedp.Sleep(frame),
++	}, moving(points[1:], held)...)
++}
++
++func dropping(points []point, held chromedp.Modifier) []action {
++	return append(moving(points, held), mouse(input.DispatchMouseEventTypeMouseReleased, points[len(points)-1], held, false))
++}
++
++func moving(points []point, held chromedp.Modifier) []action {
++	var out []action
++	for _, p := range points {
++		out = append(out, mouse(input.DispatchMouseEventTypeMouseMoved, p, held, true), chromedp.Sleep(frame))
+ 	}
+-	for _, p := range points[1:] {
+-		actions = append(actions, mouse(input.DispatchMouseEventTypeMouseMoved, p, held, true), chromedp.Sleep(frame))
+-	}
+-	return steps(append(actions, mouse(input.DispatchMouseEventTypeMouseReleased, last, held, false))...)
++	return out
+ }
+ 
+ func mouse(kind input.DispatchMouseEventType, at point, held chromedp.Modifier, down bool) action {
+@@ -240,6 +262,12 @@ func readOutcome(document string) (outcome, error) {
+ 	state := saved.AppState
+ 	o.Tool, o.Locked = state.ActiveTool.Type, state.ActiveTool.Locked
+ 	o.Scroll, o.Zoom = point{state.ScrollX, state.ScrollY}, state.Zoom.Value
++	places := map[string]string{}
++	for i, e := range saved.Elements {
++		if id, _ := e["id"].(string); id != "" {
++			places[id] = "#" + strconv.Itoa(i)
++		}
++	}
+ 	for i, e := range saved.Elements {
+ 		if id, _ := e["id"].(string); state.SelectedElementIds[id] {
+ 			o.Selected = append(o.Selected, i)
+@@ -247,7 +275,53 @@ func readOutcome(document string) (outcome, error) {
+ 		for _, field := range arbitrary {
+ 			delete(e, field)
+ 		}
++		for name, value := range e {
++			e[name] = placed(value, places)
++		}
+ 		o.Elements = append(o.Elements, e)
+ 	}
+ 	return o, nil
+ }
++
++// placed replaces ids by the positions of what they name.
++func placed(v any, places map[string]string) any {
++	switch v := v.(type) {
++	case string:
++		if place, ok := places[v]; ok {
++			return place
++		}
++	case []any:
++		for i := range v {
++			v[i] = placed(v[i], places)
++		}
++	case map[string]any:
++		for name := range v {
++			v[name] = placed(v[name], places)
++		}
++	}
++	return v
++}
++
++// holding presses the modifier keys themselves too, as a person does.
++func holding(held chromedp.Modifier, a action) action {
++	names := []struct {
++		m    chromedp.Modifier
++		name string
++		code string
++	}{{chromedp.ModifierShift, "Shift", "ShiftLeft"}, {chromedp.ModifierCtrl, "Control", "ControlLeft"}, {chromedp.ModifierAlt, "Alt", "AltLeft"}}
++	var down, up []action
++	for _, n := range names {
++		if held&n.m == 0 {
++			continue
++		}
++		press := func(kind input.DispatchKeyEventType, m chromedp.Modifier) action {
++			return chromedp.Func(func(ctx context.Context, _ *chromedp.Target) error {
++				_, err := chromedp.Call(ctx, input.DispatchKeyEvent, input.DispatchKeyEventParams{Type: kind, Key: n.name, Code: n.code, Modifiers: int64(m)})
++				return err
++			})
++		}
++		down = append(down, press(input.DispatchKeyEventTypeRawKeyDown, held))
++		up = append(up, press(input.DispatchKeyEventTypeKeyUp, 0))
++	}
++	return steps(append(append(down, a), up...)...)
++}
