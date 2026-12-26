@@ -382,29 +382,32 @@ func (a *App) picker(l look) {
 // opacity is the slider.
 func (a *App) opacity(name string) {
 	const width, knob, line = panelWidth - 2*panelPadding, 16, 4
+	const most, step = 100, 10
+	value := ui.NewSignal(a.editor.Style().Opacity)
 	var slider ui.Element
-	set := func(x float32) {
-		part := min(max(float64(x-knob/2)/(width-knob), 0), 1)
-		a.do(func(e *editor.Editor) {
-			next := e.Style()
-			next.Opacity = math.Round(part*10) * 10
-			e.Restyle(next)
-		})
-	}
 	ui.Column().Style(s.Shrink(0), s.Height(opacityHeight), s.Gap(6)).Children(func() {
 		ui.Text(name).Style(s.Height(legendHeight), s.LineHeight(1.25))
-		slider = ui.Box().Label(name).Style(s.Height(knob), s.Width(width), s.Cursor(s.CursorPointer)).
+		// the knob stays inside, so its middle doesn't reach the ends
+		slider = ui.SliderBase(value, 0, most, ui.SliderOptions{Step: step}).Label(name).
+			Style(s.Height(knob), s.Width(width), s.Padding(0, knob/2), s.Cursor(s.CursorPointer)).
 			Draw(func(p *ui.Painter, r ui.Rect) {
 				middle := r.Y + r.H/2
-				x := r.X + float32(a.editor.Style().Opacity/100)*(r.W-knob)
+				x := r.X + float32(value.Peek()/most)*(r.W-knob)
 				p.Fill(ui.Rect{X: r.X, Y: middle - line/2, W: r.W, H: line}, buttonFill, line/2)
 				p.Fill(ui.Rect{X: r.X, Y: middle - line/2, W: x - r.X + knob/2, H: line}, sliderFill, line/2)
 				p.Fill(ui.Rect{X: x, Y: middle - knob/2, W: knob, H: knob}, sliderKnob, knob/2)
 			}).
 			OnPointer(func(v ui.PointerEvent) {
-				if v.Kind == ui.PointerPress || v.Kind == ui.PointerMove {
-					set(v.X)
+				if v.Kind == ui.PointerRelease || v.Kind == ui.PointerCancel {
+					a.refocus() // the slider only keeps the keys after Tab led to it
 				}
+			}).
+			OnChange(func() {
+				a.do(func(e *editor.Editor) {
+					next := e.Style()
+					next.Opacity = value.Peek()
+					e.Restyle(next)
+				})
 			})
 		ui.Row().Style(s.Justify(s.SpaceBetween), s.Padding(0, 0, 0, 4), s.LineHeight(1.25)).Children(func() {
 			ui.Text("0")
@@ -413,6 +416,7 @@ func (a *App) opacity(name string) {
 	})
 	ui.Effect(func() {
 		a.tick.Get()
+		value.Set(a.editor.Style().Opacity)
 		slider.Repaint()
 	})
 }

@@ -29,7 +29,7 @@ type tip struct {
 	fades *ui.Signal[bool]
 	at    *ui.Signal[geom.Point] // the pointer
 	shown time.Time
-	count int
+	stop  func() // cancels its fading
 }
 
 func newTip() tip {
@@ -56,22 +56,15 @@ func (a *App) showTip(icon string) {
 		return
 	}
 	a.tip.shown = a.Source.Now()
-	a.tip.count++
 	a.tip.icon.Set(icon)
 	a.tip.fades.Set(false)
-	if a.Later == nil {
-		return
+	if a.tip.stop != nil {
+		a.tip.stop()
 	}
-	count := a.tip.count
-	then := func(after time.Duration, do func()) {
-		a.Later(after, func() {
-			if a.tip.count == count {
-				do()
-			}
-		})
-	}
-	then(tipShown, func() { a.tip.fades.Set(true) })
-	then(tipShown+tipFades, func() { a.tip.icon.Set("") })
+	a.tip.stop = a.context.After(tipShown, func() {
+		a.tip.fades.Set(true)
+		a.tip.stop = a.context.After(tipFades, func() { a.tip.icon.Set("") })
+	})
 }
 
 func (a *App) tooltip() {

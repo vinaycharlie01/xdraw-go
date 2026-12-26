@@ -1,7 +1,9 @@
 package ui
 
 import (
+	"bytes"
 	"encoding/base64"
+	"image"
 	"math"
 	"slices"
 	"strings"
@@ -41,7 +43,7 @@ type stroke struct {
 type painter struct {
 	fonts   port.Typesetter
 	paths   map[*element.Element][]stroke
-	images  map[string]*ui.Bitmap // by file; nil if it can't be read
+	images  map[string]*picture // by file
 	now     time.Time
 	p       *ui.Painter
 	m       element.Map
@@ -52,7 +54,7 @@ type painter struct {
 }
 
 func newPainter(fonts port.Typesetter, now time.Time) *painter {
-	return &painter{fonts: fonts, now: now, paths: map[*element.Element][]stroke{}, images: map[string]*ui.Bitmap{}}
+	return &painter{fonts: fonts, now: now, paths: map[*element.Element][]stroke{}, images: map[string]*picture{}}
 }
 
 // elements draws a drawing. The painter's plane is the canvas.
@@ -69,6 +71,7 @@ func (d *painter) elements(p *ui.Painter, elements []*element.Element, files map
 		}
 	}
 	d.paths = used
+	d.keepImages(elements)
 	for _, el := range elements {
 		if el.Type == element.Text && d.m.Container(el) != nil {
 			continue // drawn with what it belongs to
@@ -322,25 +325,28 @@ func (d *painter) image(el *element.Element, opacity float64) {
 	if el.FileID == nil {
 		return
 	}
-	picture, ok := d.images[*el.FileID]
+	kept, ok := d.images[*el.FileID]
 	if !ok {
+		kept = &picture{}
 		if file, there := d.files[*el.FileID]; there {
-			picture = decode(file.DataURL)
+			kept = decode(file.DataURL)
 		}
-		d.images[*el.FileID] = picture
+		d.images[*el.FileID] = kept
 	}
-	if picture == nil {
+	kept.shown = true
+	bitmap := kept.bitmap
+	if bitmap == nil {
 		d.p.Fill(rect(0, 0, el.Width, el.Height), missingPicture.Alpha(float32(opacity)), 0) // as while it loads
 		return
 	}
-	w, h := picture.Size()
+	w, h := bitmap.Size()
 	from := ui.Rect{W: float32(w), H: float32(h)}
 	if c := el.Crop; c != nil && c.NaturalWidth > 0 && c.NaturalHeight > 0 {
 		sx, sy := float64(w)/c.NaturalWidth, float64(h)/c.NaturalHeight
 		from = rect(c.X*sx, c.Y*sy, c.Width*sx, c.Height*sy)
 	}
 	draw := func() {
-		d.p.ImageRegion(picture, from, rect(0, 0, el.Width, el.Height), ui.ImageOptions{
+		d.p.ImageRegion(bitmap, from, rect(0, 0, el.Width, el.Height), ui.ImageOptions{
 			FlipX: el.Scale[0] < 0, FlipY: el.Scale[1] < 0, Tint: s.RGBA(255, 255, 255, float32(opacity)),
 		})
 	}
@@ -354,18 +360,58 @@ func (d *painter) image(el *element.Element, opacity float64) {
 // maxPicture is how large the longer side of a decoded picture may be.
 const maxPicture = 4096
 
-func decode(dataURL string) *ui.Bitmap {
+// largePicture is how many pixels one has whose memory is worth the time to
+// decode it again: 4 MB of them.
+const largePicture = 1 << 20
+
+// picture is the image of a file.
+type picture struct {
+	bitmap *ui.Bitmap // nil if it can't be read
+	shown  bool       // it was drawn
+	frees  bool       // only the graphics card needs its pixels then
+}
+
+// keepImages lets go of the images that no element shows any more, and of the
+// pixels of large ones, which the graphics card has once they were drawn.
+func (d *painter) keepImages(elements []*element.Element) {
+	used := make(map[string]*picture, len(d.images))
+	for _, el := range elements {
+		if el.FileID == nil {
+			continue
+		}
+		if kept, ok := d.images[*el.FileID]; ok {
+			used[*el.FileID] = kept
+		}
+	}
+	d.images = used
+	for _, kept := range used {
+		if kept.shown && kept.frees {
+			kept.frees = false
+			kept.bitmap.ReleasePixels()
+		}
+	}
+}
+
+func decode(dataURL string) *picture {
 	_, encoded, ok := strings.Cut(dataURL, ";base64,")
 	if !ok {
-		return nil
+		return &picture{}
 	}
 	data, err := base64.StdEncoding.DecodeString(encoded)
 	if err != nil {
-		return nil
+		return &picture{}
 	}
-	picture, err := ui.DecodeBitmapScaled(data, maxPicture)
+	// only a bitmap that isn't scaled can make its pixels again
+	size, _, err := image.DecodeConfig(bytes.NewReader(data))
+	frees := err == nil && size.Width*size.Height >= largePicture && max(size.Width, size.Height) <= maxPicture
+	var bitmap *ui.Bitmap
+	if frees {
+		bitmap, err = ui.DecodeBitmap(data)
+	} else {
+		bitmap, err = ui.DecodeBitmapScaled(data, maxPicture)
+	}
 	if err != nil {
-		return nil
+		return &picture{}
 	}
-	return picture
+	return &picture{bitmap: bitmap, frees: frees}
 }

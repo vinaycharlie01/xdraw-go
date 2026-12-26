@@ -107,7 +107,7 @@ func (e *Editor) Hold(m Modifiers) {
 func (e *Editor) Up(at geom.Point, m Modifiers) {
 	e.at, e.held = at, m
 	g, bent := e.gesture, e.bent
-	e.gesture, e.bent, e.dragging = gesture{}, false, false
+	e.gesture, e.bent, e.dragging, e.shifting = gesture{}, false, false, false
 	if g.up != nil {
 		g.up(at, m)
 		e.unguide()

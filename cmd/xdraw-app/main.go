@@ -66,7 +66,6 @@ func run(folder string) (err error) {
 		Source:     source(),
 		Mac:        runtime.GOOS == "darwin",
 		Appearance: func(theme string) { mygo.Theme.SetSource(mygo.ThemeSource(theme)) },
-		Later:      func(d time.Duration, fn func()) { time.AfterFunc(d, func() { mygo.RunOnMain(fn) }) },
 	})
 	if err != nil {
 		return err

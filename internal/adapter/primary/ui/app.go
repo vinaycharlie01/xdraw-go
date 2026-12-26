@@ -28,7 +28,7 @@ import (
 	"github.com/vinaycharlie01/xdraw-go/internal/port"
 )
 
-// saveDelay is how long the drawing changes before it is kept.
+// saveDelay is how long the drawing rests before it is kept.
 const saveDelay = 500 * time.Millisecond
 
 // Config is what the window needs.
@@ -42,8 +42,6 @@ type Config struct {
 	Mac      bool // keys are named as on a Mac
 	// Appearance tells the system the theme of the window: light, dark or system.
 	Appearance func(theme string)
-	// Later runs a function on the thread of the window after a while.
-	Later func(time.Duration, func())
 }
 
 // App is the editor in a window. Its methods run on the thread of the window.
@@ -52,7 +50,7 @@ type App struct {
 	editor  *editor.Editor
 	painter *painter
 
-	// tick counts the changes, for what shows them.
+	// tick counts the changes that what is around the canvas may show.
 	tick    *ui.Signal[int]
 	menu    *ui.Signal[string] // the open menu, or ""
 	theme   *ui.Signal[string] // the chosen one
@@ -74,8 +72,10 @@ type App struct {
 	marks   int        // of the eraser that were shown last
 	seen    int        // the revision that was shown last
 	busy    bool       // whether a gesture was going on then
+	during  gesture    // the one that was shown last
 	lit     geom.Point // the point of a line that glows, or the end of an arrow
 	unsaved bool       // the drawing changed since it was kept
+	saving  func()     // cancels the save that is planned
 	tip     tip
 
 	scrolled *ui.ScrollState // the panel, which is made anew when it changes
@@ -196,13 +196,38 @@ func (a *App) show() {
 	}
 	a.seen, a.busy = a.editor.Revision(), a.editor.Pressed()
 	a.canvas.Repaint()
-	a.tick.Update(func(n int) int { return n + 1 })
-	if changed && !a.unsaved {
-		a.unsaved = true
-		if a.Later != nil {
-			a.Later(saveDelay, a.Keep)
-		}
+	if now := a.gesture(); pressed || !now.steady || now != a.during {
+		a.during = now
+		a.tick.Update(func(n int) int { return n + 1 })
 	}
+	if changed {
+		a.unsaved = true
+		if a.saving != nil {
+			a.saving()
+		}
+		a.saving = a.context.After(saveDelay, a.Keep)
+	}
+}
+
+// gesture is what can change around the canvas while something is dragged or
+// drawn. The rest is the same until the pointer is released, except when
+// resizing, which changes the size of letters.
+type gesture struct {
+	steady  bool // whether that is so
+	tool    tool.Active
+	view    editor.View
+	held    editor.Modifiers
+	moves   bool
+	draws   bool
+	bending bool
+}
+
+func (a *App) gesture() gesture {
+	e := a.editor
+	g := gesture{tool: e.Tools().Active, view: e.View(), held: a.mods, moves: e.Moving(), draws: e.Drawing(), bending: e.Bending()}
+	g.tool.Previous = nil
+	g.steady = e.Pressed() && e.Writing() == nil && (g.moves || g.draws || g.bending)
+	return g
 }
 
 // act is do for a button: the keyboard returns to the canvas.
@@ -210,22 +235,28 @@ func (a *App) act(change func(e *editor.Editor)) func() {
 	return func() {
 		a.menu.Set("")
 		a.do(change)
-		if a.editor.Writing() == nil {
-			a.canvas.Focus()
-		} else {
-			a.field.Focus()
-		}
+		a.refocus()
+	}
+}
+
+// refocus returns the keyboard to the canvas, or to the text being typed.
+func (a *App) refocus() {
+	if a.editor.Writing() == nil {
+		a.canvas.Focus()
+	} else {
+		a.field.Focus()
 	}
 }
 
 // View makes the window.
 func (a *App) View() {
 	a.context = ui.Current()
+	ui.OnCleanup(a.Keep) // a save that is planned is cancelled as the window closes
 	a.followTheme()
 	root := ui.Box().Style(s.Width(s.Fill), s.Height(s.Fill), s.Background(page),
 		s.Font(fontNames[font.Assistant]), s.TextColor(ink), s.FontSize(14))
 	root.Children(func() {
-		a.canvas = ui.Box().Label("canvas").Ref(&a.canvas).Focusable().AutoFocus().
+		a.canvas = ui.Box().Label("canvas").Focusable().AutoFocus().
 			Style(s.Position(s.Absolute), s.Left(0), s.Top(0), s.Width(s.Fill), s.Height(s.Fill), s.Cursor(a.cursor)).
 			Draw(a.paint).
 			OnPointer(a.point).

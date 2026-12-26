@@ -93,6 +93,21 @@ type window struct {
 	end     geom.Point // where the last step left the pointer
 	kept    editor.Modifiers
 	clock   *time.Duration // how far the time goes on whenever it is asked for
+	tick    int            // of the app, when around was read
+	around  string         // what is shown around the canvas
+}
+
+// checkAround wants what is around the canvas to be told of its changes, which
+// it isn't for as long as a drag changes none.
+func (w *window) checkAround(t *testing.T) {
+	t.Helper()
+	a, e := w.app, w.app.editor
+	from, to := e.Arrowheads()
+	now := fmt.Sprintf("%+v %+v %v %v %v, %q %+v %v %v %v", sectionsOf(e), e.Style(), e.ArrowType(), from, to, a.hint(), e.View(), e.CanUndo(), e.CanRedo(), e.Background())
+	if tick := a.tick.Peek(); w.around != "" && tick == w.tick && now != w.around {
+		t.Errorf("around the canvas is\n%s, still shown is\n%s", now, w.around)
+	}
+	w.tick, w.around = a.tick.Peek(), now
 }
 
 func typesetter(t *testing.T) *fonts.Fonts {
@@ -223,6 +238,7 @@ func (w *window) play(t *testing.T, step string) {
 		for _, p := range points {
 			w.end = p
 			w.MoveTo(spot(p))
+			w.checkAround(t)
 		}
 	}
 	press := func(points []geom.Point, clicks int) {
