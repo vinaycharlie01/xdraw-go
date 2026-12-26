@@ -1,6 +1,7 @@
 package service
 
 import (
+	"bytes"
 	"context"
 	"crypto/rand"
 	"crypto/sha256"
@@ -96,13 +97,23 @@ func fileKey(f port.FileRef) (string, error) {
 	return "files/" + string(f.Owner) + "/" + f.OwnerID + "/" + f.ID, nil
 }
 
-// SaveFile stores an image.
+// SaveFile stores an image. One of a shared drawing stays as it is: whoever has
+// the link knows its id, and is only meant to look at it. A room is for all of
+// its members to change.
 func (s *Storage) SaveFile(ctx context.Context, f port.FileRef, data []byte) error {
 	key, err := fileKey(f)
 	if err != nil {
 		return err
 	}
-	return s.blobs.Put(ctx, key, data)
+	if f.Owner == port.RoomFile {
+		return s.blobs.Put(ctx, key, data)
+	}
+	return s.blobs.Update(ctx, key, func(current []byte) ([]byte, error) {
+		if current != nil && !bytes.Equal(current, data) {
+			return nil, port.ErrStored
+		}
+		return data, nil
+	})
 }
 
 // File returns an image.

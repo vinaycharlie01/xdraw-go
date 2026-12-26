@@ -75,6 +75,9 @@ func (r *renderer) scene(elements []*element.Element) error {
 			if e.IsIframeLike() != web || e.Type == element.Text && r.elements.Container(e) != nil {
 				continue // a label is drawn with what it belongs to
 			}
+			if r.look.Work.TooMuch() {
+				return errors.Join(errs...)
+			}
 			errs = append(errs, r.element(e))
 			if label := r.elements.BoundText(e); label != nil && !web {
 				errs = append(errs, r.element(label))

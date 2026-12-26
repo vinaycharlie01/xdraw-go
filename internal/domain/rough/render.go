@@ -17,6 +17,7 @@ func (o *Options) between(lo, hi, gain float64) float64 {
 func (o *Options) wobble(x, gain float64) float64 { return o.between(-x, x, gain) }
 
 func linearPath(points []Point, closed bool, o *Options) []Op {
+	points = o.within(points)
 	n := len(points)
 	if n < 2 {
 		return nil
@@ -86,6 +87,7 @@ func appendLine(ops []Op, x1, y1, x2, y2 float64, o *Options, overlay bool) []Op
 }
 
 func curveThrough(points []Point, o *Options) []Op {
+	points = o.within(points)
 	ops := curveWithOffset(points, 1*(1+float64(o.Roughness*0.2)), o)
 	if !o.DisableMultiStroke {
 		second := *o
@@ -151,6 +153,9 @@ func newEllipseParams(width, height float64, o *Options) ellipseParams {
 	hw, hh := width/2, height/2
 	psq := math.Sqrt(math.Pi * 2 * math.Sqrt((float64(hw*hw)+float64(hh*hh))/2))
 	steps := math.Ceil(max(o.CurveStepCount, float64(o.CurveStepCount/math.Sqrt(200)*psq)))
+	if !o.take(steps * ellipseCost) {
+		steps = o.CurveStepCount
+	}
 	p := ellipseParams{rx: math.Abs(hw), ry: math.Abs(hh), increment: math.Pi * 2 / steps}
 	fit := 1 - o.CurveFitting
 	p.rx += o.wobble(p.rx*fit, 1)
@@ -406,13 +411,13 @@ func (a *ellipseArc) curve(offset float64, o *Options) ([]Op, []Point) {
 	return ops, append(slices.Clone(points[1:steps+2]), end)
 }
 
-func pointsOnPath(segments []segment, tolerance, distance float64) [][]Point {
+func pointsOnPath(segments []segment, tolerance, distance float64, o *Options) [][]Point {
 	var sets [][]Point
 	var current, pending []Point
 	var start Point
 	flushCurve := func() {
 		if len(pending) >= 4 {
-			current = append(current, geom.PointsOnBezier(pending, tolerance, 0)...)
+			current = append(current, o.pointsOn(pending, tolerance, 0)...)
 		}
 		pending = nil
 	}

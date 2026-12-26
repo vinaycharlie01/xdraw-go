@@ -181,3 +181,32 @@ func TestFlattenNonFinite(t *testing.T) {
 		t.Errorf("got %v", got)
 	}
 }
+
+// TestSimplifyEnds has a zigzag that fades out: each step finds the first point
+// of what is left, and looks at all of them for that.
+func TestSimplifyEnds(t *testing.T) {
+	const n = 100_000
+	points := make([]geom.Point, n)
+	for i := range points {
+		points[i] = geom.Point{float64(i), float64((n - i) * (1 - i%2*2))}
+	}
+	got := geom.Simplify(points, 0.5)
+	if len(got) < n-10 || len(got) > n || got[0] != points[0] || got[len(got)-1] != points[n-1] {
+		t.Errorf("%d points of %d", len(got), n)
+	}
+	for i := range got[1:] {
+		if got[i] == got[i+1] {
+			t.Fatalf("point %d is there twice", i)
+		}
+	}
+}
+
+func TestBezierLimit(t *testing.T) {
+	const limit = 1000
+	for _, size := range []float64{1e9, 1e100, 1e150} {
+		_, count := geom.PointsOnBezierUpTo(limit, []geom.Point{{0, 0}, {size, 0}, {size, size}, {0, size}}, 1, 0)
+		if count < 2 || count > 2*limit {
+			t.Errorf("%g wide it has %d points", size, count)
+		}
+	}
+}

@@ -31,7 +31,7 @@ Shared drawings, rooms and their images are encrypted in the browser. The key is
 | `GET /api/v2/{id}` | Returns it |
 | `GET /api/v1/rooms/{room}/scene` | Returns the drawing of a room, with its version as `ETag` |
 | `PUT /api/v1/rooms/{room}/scene` | Replaces it. Needs `If-Match` with the version, or `If-None-Match: *` for a new room; answers 412 if someone else was faster |
-| `GET`, `PUT /api/v1/files/{rooms,shareLinks}/{owner}/{id}` | An image of a room or a shared drawing |
+| `GET`, `PUT /api/v1/files/{rooms,shareLinks}/{owner}/{id}` | An image of a room or a shared drawing. One of a shared drawing can't be replaced |
 | `POST /api/v1/export/svg` | Turns the `.xdraw` file in the body into an image. Options: `dark`, `transparent`, `background`, `frame`, `noFonts`, `padding`, `scale`, `width`, `height`, `side`, `maxSide` |
 | `GET /libraries`, `/libraries/{id}` | Pages with the approved libraries, or with one of them |
 | `GET /libraries/{id}/{file,preview}` | Its shapes, and a picture of them |
@@ -45,7 +45,7 @@ The AI answers with server-sent events while it writes.
 
 ### Workspaces
 
-What the web app keeps for a person is on the server, not in the browser. There are no accounts: the browser gets a random id in a cookie that scripts can't read and other sites can't use. Without the cookie, as in another browser or after deleting cookies, there is a new, empty workspace. The browser drops it 400 days after the last visit. Those who run the server can read workspaces. Images that a drawing no longer uses stay on the server.
+What the web app keeps for a person is on the server, not in the browser. There are no accounts: the browser gets a random id in a cookie that scripts can't read and other sites can't use. Over `https://` no other subdomain can set it either, so a proxy in front must send `X-Forwarded-Proto: https`. All settings together can have 256 KiB. Without the cookie, as in another browser or after deleting cookies, there is a new, empty workspace. The browser drops it 400 days after the last visit. Those who run the server can read workspaces. Images that a drawing no longer uses stay on the server.
 
 Whoever knows the id of a room can write to it. There are no accounts and no limit on how much is stored, so don't open the server to the internet without a proxy that limits requests.
 
@@ -122,6 +122,8 @@ Deliberate differences from the original, on input it hangs, crashes or gives up
 
 - `rough.SVGPath` returns an error for a number after a closed path (`M0 0Z5`), where the original loops forever.
 - `rough` stops a hachure whose coordinates are too large for the scan to advance.
+- `rough.Work` limits how many lines a shape may take, as a small file can ask for billions. A shape above that isn't drawn, and `POST /api/v1/export/svg` refuses the drawing.
+- `geom.Simplify` keeps more points of a zigzag that would take it forever.
 - `geom.PointsOnBezier` returns for non-finite points, where the original overflows its stack.
 - A line, stroke or frame without a position or size counts as 0 there. The original writes `NaN` as the size of the image, which shows nothing.
 

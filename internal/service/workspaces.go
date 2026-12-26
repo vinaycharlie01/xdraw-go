@@ -21,6 +21,9 @@ const (
 	notJSON   = port.Invalid("This isn't JSON.")
 	idLength  = 26 // of rand.Text
 	workspace = "workspaces/"
+	// maxSettings is for all of them together, as each change adds to them.
+	maxSettings = 256 << 10
+	tooMany     = port.Invalid("These are too many settings.")
 )
 
 // replaceable are the documents that are saved as a whole.
@@ -84,7 +87,11 @@ func (w *Workspaces) Set(ctx context.Context, id string, changes []byte) error {
 		if err := json.Unmarshal(changes, &all); err != nil || all == nil {
 			return nil, notJSON
 		}
-		return json.Marshal(all)
+		data, err := json.Marshal(all)
+		if err == nil && len(data) > max(maxSettings, len(current)) {
+			return nil, tooMany
+		}
+		return data, err
 	})
 }
 

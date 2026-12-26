@@ -134,3 +134,29 @@ func TestFiles(t *testing.T) {
 		})
 	}
 }
+
+// TestReplaceFile has another image under the same id.
+func TestReplaceFile(t *testing.T) {
+	for _, c := range []struct {
+		name, data, want string
+		owner            port.FileOwner
+		err              error
+	}{
+		{"of a room", "other", "other", port.RoomFile, nil},
+		{"of a shared drawing", "other", "image", port.ShareFile, port.ErrStored},
+		{"the same again", "image", "image", port.ShareFile, nil},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			s, ref := NewStorage(fakeBlobs{}), port.FileRef{Owner: c.owner, OwnerID: "a", ID: "b"}
+			if err := s.SaveFile(t.Context(), ref, []byte("image")); err != nil {
+				t.Fatal(err)
+			}
+			if err := s.SaveFile(t.Context(), ref, []byte(c.data)); !errors.Is(err, c.err) {
+				t.Errorf("error %v, want %v", err, c.err)
+			}
+			if got, err := s.File(t.Context(), ref); err != nil || string(got) != c.want {
+				t.Errorf("got %q, %v; want %q", got, err, c.want)
+			}
+		})
+	}
+}

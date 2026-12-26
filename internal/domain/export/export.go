@@ -14,6 +14,7 @@ import (
 	"github.com/vinaycharlie01/xdraw-go/internal/domain/drawing"
 	"github.com/vinaycharlie01/xdraw-go/internal/domain/element"
 	"github.com/vinaycharlie01/xdraw-go/internal/domain/font"
+	"github.com/vinaycharlie01/xdraw-go/internal/domain/rough"
 	"github.com/vinaycharlie01/xdraw-go/internal/domain/text"
 )
 
@@ -34,6 +35,8 @@ type Options struct {
 	// CopyImages stores an image that is used twice two times, for programs
 	// that can't reuse one.
 	CopyImages bool
+	// Work is how much all shapes may take together; 0 limits only each one.
+	Work int
 	// FontFaces are the @font-face rules to include.
 	FontFaces []string
 	// Now decides whether sticky notes show the year they were written in.
@@ -98,11 +101,15 @@ func SVG(d *drawing.Drawing, o Options, m text.Measurer) (svg string, err error)
 	defs := tag("defs")
 	root.add(comment("svg-source:xdraw"), tag("metadata"), defs)
 
+	look := element.Look{Dark: o.Dark, Exporting: true, Background: background}
+	if o.Work > 0 {
+		look.Work = rough.NewWork(o.Work, nil)
+	}
 	r := renderer{
 		elements: element.NewMap(shown),
 		files:    d.Files,
 		options:  o,
-		look:     element.Look{Dark: o.Dark, Exporting: true, Background: background},
+		look:     look,
 		measurer: m,
 		x:        -(v.x - v.padding),
 		y:        -(v.y - v.padding),

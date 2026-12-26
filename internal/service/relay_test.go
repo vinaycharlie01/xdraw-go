@@ -3,6 +3,7 @@ package service
 import (
 	"encoding/json"
 	"slices"
+	"strconv"
 	"testing"
 
 	"github.com/vinaycharlie01/xdraw-go/internal/port"
@@ -164,5 +165,25 @@ func TestFollow(t *testing.T) {
 	}
 	if len(r.peers) != 0 || len(r.rooms) != 0 {
 		t.Errorf("left over: %v %v", r.peers, r.rooms)
+	}
+}
+
+func TestRoomLimit(t *testing.T) {
+	r, p := NewRelay(), &fakePeer{id: "p"}
+	r.Connect(p)
+	for i := range 3 * maxRooms {
+		r.Join(p, "room"+strconv.Itoa(i), port.FormatCompact)
+	}
+	if len(r.rooms) != maxRooms || len(r.peers["p"].rooms) != maxRooms {
+		t.Errorf("in %d of %d rooms, want %d", len(r.peers["p"].rooms), len(r.rooms), maxRooms)
+	}
+	p.got = nil
+	r.Join(p, "room0", port.FormatCompact) // again
+	if len(p.got) == 0 {
+		t.Error("it can't join a room again that it is in")
+	}
+	r.Disconnect(p)
+	if len(r.rooms) != 0 {
+		t.Errorf("%d rooms are left over", len(r.rooms))
 	}
 }

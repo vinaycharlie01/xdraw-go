@@ -2,6 +2,8 @@ package service
 
 import (
 	"errors"
+	"fmt"
+	"strings"
 	"testing"
 
 	"github.com/vinaycharlie01/xdraw-go/internal/port"
@@ -88,5 +90,30 @@ func TestWorkspacesAreApart(t *testing.T) {
 				t.Errorf("error %v, want %v", err, c.err)
 			}
 		})
+	}
+}
+
+// TestSettingsStaySmall adds one setting after the other.
+func TestSettingsStaySmall(t *testing.T) {
+	w := NewWorkspaces(fakeBlobs{})
+	id := w.Create()
+	set := func(i int, value string) error {
+		return w.Set(t.Context(), id, fmt.Appendf(nil, `{"s%d":%q}`, i, value))
+	}
+	long := strings.Repeat("x", maxSettings/4)
+	for i := range 3 {
+		if err := set(i, long); err != nil {
+			t.Fatal(err)
+		}
+	}
+	before, _, _ := w.Document(t.Context(), id, settings)
+	if err := set(3, long); !errors.Is(err, tooMany) {
+		t.Errorf("error %v, want %v", err, tooMany)
+	}
+	if after, _, _ := w.Document(t.Context(), id, settings); string(after) != string(before) || len(after) > maxSettings {
+		t.Errorf("%d bytes became %d", len(before), len(after))
+	}
+	if err := errors.Join(set(0, ""), set(3, long)); err != nil {
+		t.Errorf("with one of them emptied: %v", err)
 	}
 }

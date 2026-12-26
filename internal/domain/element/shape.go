@@ -21,6 +21,8 @@ type Look struct {
 	// EmbedAllowed reports whether an embeddable's link may be shown; nil
 	// means none may.
 	EmbedAllowed func(id string) bool
+	// Work limits all shapes together; nil limits only each one.
+	Work *rough.Work
 }
 
 // DefaultLook is a light canvas on the screen.
@@ -36,12 +38,24 @@ type Shape struct {
 	Stroke string
 }
 
+// What a point of a freedraw stroke and of its outline take of a rough.Work.
+const strokeCost, outlineCost = 10, 4
+
 // maxElbowCoordinate is where an elbow arrow counts as broken.
 const maxElbowCoordinate = 1e6
 
 // Shape draws the element. Types that aren't sketched, such as text, give an
-// empty shape.
+// empty shape. One that takes too much work gives rough.ErrTooMuch.
 func (e *Element) Shape(look Look) (Shape, error) {
+	look.Work = rough.NewWork(rough.ShapeWork, look.Work)
+	s, err := e.shape(look)
+	if err == nil && look.Work.TooMuch() {
+		return Shape{}, fmt.Errorf("draw %s %q: %w", e.Type, e.ID, rough.ErrTooMuch)
+	}
+	return s, err
+}
+
+func (e *Element) shape(look Look) (Shape, error) {
 	one := func(d rough.Drawable, err error) (Shape, error) {
 		if err != nil {
 			return Shape{}, fmt.Errorf("draw %s %q: %w", e.Type, e.ID, err)
@@ -54,7 +68,7 @@ func (e *Element) Shape(look Look) (Shape, error) {
 	case Diamond:
 		return one(e.diamond(look))
 	case Ellipse:
-		o := e.roughOptions(false, look.Dark)
+		o := e.roughOptions(false, look)
 		if e.IsWedge() {
 			return one(rough.EllipseArc(e.Width/2, e.Height/2, e.Width, e.Height, e.Arc.Start, e.Arc.Sweep, o), nil)
 		}
@@ -64,11 +78,18 @@ func (e *Element) Shape(look Look) (Shape, error) {
 	case FreeDraw:
 		var s Shape
 		if IsLoop(e.Points, 1) {
-			o := e.roughOptions(false, look.Dark)
+			o := e.roughOptions(false, look)
 			o.Stroke = rough.None
 			s.Drawables = append(s.Drawables, rough.Curve(e.freedrawFillPoints(), o))
 		}
-		s.Stroke = strokePath(e.FreedrawOutline())
+		// sharp turns are rounded, which can make many points of each
+		if !look.Work.Take(strokeCost * len(e.Points)) {
+			return s, nil
+		}
+		outline := e.FreedrawOutline()
+		if look.Work.Take(outlineCost * len(outline)) {
+			s.Stroke = strokePath(outline)
+		}
 		return s, nil
 	default: // the others need nothing here
 	}
@@ -93,8 +114,10 @@ func (e *Element) adjustedRoughness() float64 {
 	return min(e.Roughness/divisor, 2.5)
 }
 
-func (e *Element) roughOptions(continuous, dark bool) rough.Options {
+func (e *Element) roughOptions(continuous bool, look Look) rough.Options {
+	dark := look.Dark
 	o := rough.DefaultOptions()
+	o.Work = look.Work
 	o.Seed = jsnum.ToInt32(e.Seed)
 	o.StrokeWidth = e.StrokeWidth
 	if e.StrokeStyle != StrokeSolid {
@@ -181,7 +204,7 @@ func (e *Element) rectangle(look Look) (rough.Drawable, error) {
 	styled := e.placeholder(look)
 	w, h := e.Width, e.Height
 	if e.Roundness == nil {
-		return rough.Rectangle(0, 0, w, h, styled.roughOptions(false, look.Dark)), nil
+		return rough.Rectangle(0, 0, w, h, styled.roughOptions(false, look)), nil
 	}
 	r := e.CornerRadius(min(w, h))
 	var p path
@@ -194,7 +217,7 @@ func (e *Element) rectangle(look Look) (rough.Drawable, error) {
 	p.add('Q', 0, h, 0, h-r)
 	p.add('L', 0, r)
 	p.add('Q', 0, 0, r, 0)
-	return rough.SVGPath(p.String(), styled.roughOptions(true, look.Dark))
+	return rough.SVGPath(p.String(), styled.roughOptions(true, look))
 }
 
 // diamondPoints are the top, right, bottom and left corners.
@@ -207,7 +230,7 @@ func (e *Element) diamondPoints() (top, right, bottom, left geom.Point) {
 func (e *Element) diamond(look Look) (rough.Drawable, error) {
 	top, right, bottom, left := e.diamondPoints()
 	if e.Roundness == nil {
-		return rough.Polygon([]geom.Point{top, right, bottom, left}, e.roughOptions(false, look.Dark)), nil
+		return rough.Polygon([]geom.Point{top, right, bottom, left}, e.roughOptions(false, look)), nil
 	}
 	v := e.CornerRadius(math.Abs(top[0] - left[0]))
 	h := e.CornerRadius(math.Abs(right[1] - top[1]))
@@ -222,7 +245,7 @@ func (e *Element) diamond(look Look) (rough.Drawable, error) {
 	corner(left, left[0]+v, left[1]-h)
 	p.add('L', top[0]-v, top[1]+h)
 	corner(top, top[0]+v, top[1]+h)
-	return rough.SVGPath(p.String(), e.roughOptions(true, look.Dark))
+	return rough.SVGPath(p.String(), e.roughOptions(true, look))
 }
 
 // linePoints are the points of a line, at least one.
@@ -235,7 +258,7 @@ func (e *Element) linePoints() []geom.Point {
 
 func (e *Element) linear(look Look) (Shape, error) {
 	var s Shape
-	o := e.roughOptions(false, look.Dark)
+	o := e.roughOptions(false, look)
 	points := e.linePoints()
 	switch {
 	case e.IsElbowArrow():
@@ -244,7 +267,7 @@ func (e *Element) linear(look Look) (Shape, error) {
 		}) {
 			break // not drawn
 		}
-		d, err := rough.SVGPath(elbowPath(points, elbowRadius), e.roughOptions(true, look.Dark))
+		d, err := rough.SVGPath(elbowPath(points, elbowRadius), e.roughOptions(true, look))
 		if err != nil {
 			return s, fmt.Errorf("draw elbow arrow %q: %w", e.ID, err)
 		}
