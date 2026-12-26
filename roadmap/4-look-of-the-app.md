@@ -2,7 +2,6 @@
 
 Prompts for the pending tasks of this phase of the [roadmap](../ROADMAP.md). Copy one into an AI that works in this repository. How they are used, and what all have in common, is in the [README](README.md).
 
-- [4.1 Dark mode](#41-dark-mode)
 - [4.2 Languages](#42-languages)
 - [4.3 Zoom menu and zoom to fit](#43-zoom-menu-and-zoom-to-fit)
 - [4.4 Pages by key](#44-pages-by-key)
@@ -20,47 +19,6 @@ Prompts for the pending tasks of this phase of the [roadmap](../ROADMAP.md). Cop
 - [4.16 Toolbar](#416-toolbar)
 - [4.17 Small windows and touch](#417-small-windows-and-touch)
 - [4.18 Short messages](#418-short-messages)
-
-## 4.1 Dark mode
-
-```text
-You work on Xdraw, a whiteboard app that is ported from TypeScript to Go. You are in its repository.
-Do task 4.1 of ROADMAP.md, "Dark mode", completely, and no other task.
-
-First read CLAUDE.md, backend/README.md and roadmap/README.md, and follow them. They say how to run the old app, record its behavior, and check your work. The old app decides: if this prompt and its source disagree, follow the source, and say so at the end.
-
-GOAL
-A person chooses light, dark or that of the system.
-
-WHAT IT DOES
-- Alt+Shift+D switches. The main menu has three buttons: light, dark and system.
-- The window and the drawing change. Colors of the drawing are converted when it is drawn, never in the file.
-- Images aren't inverted, as the source has it for each kind. The choice is kept.
-
-OLD SOURCE, at commit bab6b59
-- frontend/packages/xdraw/actions/actionCanvas.tsx
-- frontend/packages/xdraw/components/DarkModeToggle.tsx
-- frontend/packages/xdraw/css/theme.scss
-- frontend/xdraw-app/adapters/primary/ui/useHandleAppTheme.ts
-- frontend/packages/xdraw/components/main-menu/DefaultItems.tsx
-
-WHERE IT GOES
-- Colors of elements: `backend/internal/domain/color/dark.go` and `Look.Dark` in `backend/internal/domain/element/shape.go`. The colors of the window are in `backend/internal/adapter/primary/ui/`: gather them in one theme with two sets, so that no color is written twice.
-
-WHAT TO TEST
-- No steps to record. Take pictures of both apps with the same drawing, dialogs and menus, and compare them. Add the theme to `TestLook`.
-
-TAKE CARE
-- Cached pictures of elements have to be drawn again.
-- Follow the system while the app runs: look for what mygo offers.
-
-DONE WHEN
-- The app does all of the above, and looks like the old app.
-- What can be recorded is in cases.json and passes on the editor and in the window. The rest has tables of tests.
-- `task check` passes, with no test removed, skipped or weakened.
-- ROADMAP.md and this prompt are updated in the same commit, as roadmap/README.md says.
-Then tell what you did, what you checked and how, and what is still different.
-```
 
 ## 4.2 Languages
 

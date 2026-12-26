@@ -16,6 +16,7 @@ import (
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
+	"github.com/vinaycharlie01/xdraw-go/internal/domain/color"
 	"github.com/vinaycharlie01/xdraw-go/internal/domain/drawing"
 	"github.com/vinaycharlie01/xdraw-go/internal/domain/editor"
 	"github.com/vinaycharlie01/xdraw-go/internal/domain/element"
@@ -38,6 +39,8 @@ type Config struct {
 	Exporter port.Exporter
 	Source   editor.Source
 	Mac      bool // keys are named as on a Mac
+	// Appearance tells the system the theme of the window: light, dark or system.
+	Appearance func(theme string)
 	// Later runs a function on the thread of the window after a while.
 	Later func(time.Duration, func())
 }
@@ -51,6 +54,7 @@ type App struct {
 	// tick counts the changes, for what shows them.
 	tick    *ui.Signal[int]
 	menu    *ui.Signal[string] // the open menu, or ""
+	theme   *ui.Signal[string] // the chosen one
 	more    *ui.Signal[bool]   // all arrowheads show in their picker
 	message *ui.Signal[string]
 	cursor  *ui.Signal[s.CursorShape]
@@ -74,9 +78,13 @@ func New(c Config) (*App, error) {
 	if err := registerFonts(c.Fonts); err != nil {
 		return nil, err
 	}
+	theme, err := keptTheme(c.Desk)
+	if err != nil {
+		return nil, err
+	}
 	a := &App{
 		Config: c, editor: editor.New(c.Source, c.Fonts), painter: newPainter(c.Fonts, c.Source.Now()),
-		tick: ui.NewSignal(0), menu: ui.NewSignal(""), more: ui.NewSignal(false), message: ui.NewSignal(""),
+		tick: ui.NewSignal(0), menu: ui.NewSignal(""), theme: ui.NewSignal(theme), more: ui.NewSignal(false), message: ui.NewSignal(""),
 		cursor: ui.NewSignal(s.CursorDefault), tip: newTip(),
 	}
 	data, err := c.Desk.Drawing(context.Background())
@@ -189,7 +197,8 @@ func (a *App) act(change func(e *editor.Editor)) func() {
 // View makes the window.
 func (a *App) View() {
 	a.context = ui.Current()
-	root := ui.Box().Style(s.Width(s.Fill), s.Height(s.Fill), s.Background(s.Hex("#ffffff")),
+	a.followTheme()
+	root := ui.Box().Style(s.Width(s.Fill), s.Height(s.Fill), s.Background(page),
 		s.Font(fontNames[font.Assistant]), s.TextColor(ink), s.FontSize(14))
 	root.Children(func() {
 		a.canvas = ui.Box().Label("canvas").Ref(&a.canvas).Focusable().AutoFocus().
@@ -312,6 +321,10 @@ func (a *App) key(k ui.KeyEvent) bool {
 	if name == "Escape" && (a.menu.Peek() != "" || a.message.Peek() != "") {
 		a.menu.Set("")
 		a.message.Set("")
+		return true
+	}
+	if togglesTheme(name, m) {
+		a.toggleTheme()
 		return true
 	}
 	if m.Ctrl && a.command(name, m) {
@@ -482,7 +495,7 @@ func (a *App) typing() {
 			s.Rotate(number(func(el element.Element, _ editor.View) float64 { return float64(el.Angle) * degrees })),
 			s.Font(func() string { return fontNames[el().FontFamily] }),
 			s.TextColor(s.RGBA(0, 0, 0, 0)), // the canvas draws the letters
-			s.CaretColor(paint(now.StrokeColor, 1)),
+			s.CaretColor(func() s.Color { return paint(color.Themed(now.StrokeColor, a.dark()), 1) }),
 			s.TextAlign(alignment(now.TextAlign)),
 		)
 		field.OnChange(func() { a.do(func(e *editor.Editor) { e.Type(draft.Peek()) }) })

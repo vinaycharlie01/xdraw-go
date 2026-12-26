@@ -20,11 +20,14 @@ type Typesetter interface {
 	TrueType(family font.Family) ([][]byte, error)
 }
 
-// Desk keeps the drawing that is on the canvas from one start to the next.
+// Desk keeps the drawing that is on the canvas, and what the user chose, from one start to the next.
 type Desk interface {
 	// Drawing returns the last drawing, or ErrNotFound.
 	Drawing(ctx context.Context) ([]byte, error)
 	SaveDrawing(ctx context.Context, data []byte) error
+	// Setting returns what was chosen, or ErrNotFound.
+	Setting(ctx context.Context, name string) (string, error)
+	SaveSetting(ctx context.Context, name, value string) error
 }
 
 // Chooser lets the user choose files. It returns ErrCancelled if they don't.

@@ -2,19 +2,19 @@
 
 What the desktop app in Go has of the web app it replaces, and what is still missing. The goal is the same features, look and behavior. The list was made from the source of the web app: its actions, tools, shortcuts, menus and dialogs.
 
-**81 features are pending.** They are done one by one, from top to bottom.
+**80 features are pending.** They are done one by one, from top to bottom.
 
 | Phase | Done | Pending |
 | --- | --- | --- |
 | [1. Arrows and lines](#1-arrows-and-lines) | 7 | 4 |
 | [2. Selecting and arranging](#2-selecting-and-arranging) | 1 | 14 |
 | [3. Shapes, text and style](#3-shapes-text-and-style) | 0 | 20 |
-| [4. Look of the app](#4-look-of-the-app) | 0 | 18 |
+| [4. Look of the app](#4-look-of-the-app) | 1 | 17 |
 | [5. Files and clipboard](#5-files-and-clipboard) | 0 | 11 |
 | [6. Library, charts and diagrams](#6-library-charts-and-diagrams) | 0 | 4 |
 | [7. Working together](#7-working-together) | 0 | 6 |
 | [8. AI and the web](#8-ai-and-the-web) | 0 | 4 |
-| **Total** | **8** | **81** |
+| **Total** | **9** | **80** |
 
 S, M and L are the sizes of the work: small, medium, large. The names after it are where the feature is in the old source, under `frontend/packages` or `frontend/xdraw-app` of commit `bab6b59`.
 
@@ -90,7 +90,7 @@ First, as most drawings use them.
 
 ## 4. Look of the app
 
-- [ ] [**4.1**](roadmap/4-look-of-the-app.md#41-dark-mode) Dark mode, light mode and that of the system (Alt+Shift+D) · M · `toggleTheme`
+- [x] **4.1** Dark mode, light mode and that of the system (Alt+Shift+D) · M · `toggleTheme`
 - [ ] [**4.2**](roadmap/4-look-of-the-app.md#42-languages) Choose the language, of 31, with the window mirrored for right-to-left ones · M · `LanguageList.tsx`
 - [ ] [**4.3**](roadmap/4-look-of-the-app.md#43-zoom-menu-and-zoom-to-fit) Zoom menu; zoom to fit (Shift+1) and to the selection (Shift+2) · S · `actionCanvas.tsx`
 - [ ] [**4.4**](roadmap/4-look-of-the-app.md#44-pages-by-key) Page up, down, left and right by key · S · `App.tsx`
@@ -179,6 +179,7 @@ The server part of AI exists.
 
 **Look**
 
+- [x] Light and dark theme, or that of the system, for the window and the drawing; the choice is kept
 - [x] Stroke, background and canvas color, with a picker
 - [x] Fill, stroke width and style, sloppiness, edges, opacity
 - [x] The point of a line under the pointer lights up, the cursor shows what a drag would do, and the type of a new arrow shows next to it

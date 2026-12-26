@@ -31,7 +31,10 @@ import (
 )
 
 // desk keeps a drawing in memory.
-type desk struct{ data []byte }
+type desk struct {
+	data     []byte
+	settings map[string]string
+}
 
 func (d *desk) Drawing(context.Context) ([]byte, error) {
 	if d.data == nil {
@@ -42,6 +45,22 @@ func (d *desk) Drawing(context.Context) ([]byte, error) {
 
 func (d *desk) SaveDrawing(_ context.Context, data []byte) error {
 	d.data = data
+	return nil
+}
+
+func (d *desk) Setting(_ context.Context, name string) (string, error) {
+	value, ok := d.settings[name]
+	if !ok {
+		return "", port.ErrNotFound
+	}
+	return value, nil
+}
+
+func (d *desk) SaveSetting(_ context.Context, name, value string) error {
+	if d.settings == nil {
+		d.settings = map[string]string{}
+	}
+	d.settings[name] = value
 	return nil
 }
 
@@ -387,6 +406,40 @@ func TestLook(t *testing.T) {
 				w.Frame()
 			}
 			w.shoot(t, "go-"+end)
+		})
+	}
+	for _, tt := range []struct {
+		name  string
+		steps []string
+		click []string
+	}{
+		{"scene", []string{
+			"key r", "drag 300,150 400,200 480,260", "choose color-top-pick-#ffc9c9", "click ellipse", "drag 550,150 600,200 730,260",
+			"click arrow", "drag 480,205 500,205 548,205", "key p", "drag 550,350 580,400 620,340 660,420 720,360",
+			"click stickynote", "tap 900,480", "type Buy milk", "key Escape", "key f", "drag 800,150 900,250 1000,330",
+		}, nil},
+		{"selected", []string{"key r", "drag 400,300 500,350 600,420"}, nil},
+		{"arrow", arrow, nil},
+		{"arrowhead", arrow, []string{endPicker, "More options"}},
+		{"points", append(crooked, "ctrl Enter", "tap 400,200"), nil},
+		{"typing", []string{"click text", "tap 320,360", "type Hello there"}, nil},
+		{"picker", []string{"key r"}, []string{"Stroke"}},
+		{"guides", []string{"key r", "drag 300,250 350,300 400,330", "key r", "drag 600,500 650,530 720,560", "alt s", "press 660,530 640,520 463,363"}, nil},
+		{"menu", nil, []string{"Menu"}},
+		{"more", nil, []string{"More tools"}},
+	} {
+		t.Run("dark "+tt.name, func(t *testing.T) {
+			w := themed(t, f, darkTheme)
+			for _, step := range tt.steps {
+				w.play(t, step)
+			}
+			for _, label := range tt.click {
+				if err := w.Click(label); err != nil {
+					t.Fatal(err)
+				}
+				w.Frame()
+			}
+			w.shoot(t, "go-dark-"+tt.name)
 		})
 	}
 	for _, menu := range []string{"Menu", "More tools"} {

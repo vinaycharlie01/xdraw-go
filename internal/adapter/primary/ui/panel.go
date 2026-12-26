@@ -326,13 +326,13 @@ func swatch(label, css string, x, y, size float32, on bool, click func()) {
 			if color.IsTransparent(css) {
 				checkers(p, inner, radius)
 			} else {
-				p.Fill(inner, paint(css, 1), radius)
+				p.Fill(inner, paint(color.Themed(css, p.Theme().Dark), 1), radius)
 			}
 			if !color.IsDark(css, faint) || color.IsTransparent(css) {
-				p.Border(inner, s.RGBA(0, 0, 0, 0.08), 1, radius)
+				p.Border(inner, swatchEdge, 1, radius)
 			}
 			if on {
-				p.Border(r, s.Hex("#4a47b1"), 1, radius+ring)
+				p.Border(r, swatchRing, 1, radius+ring)
 			}
 		})
 }
@@ -344,7 +344,7 @@ func checkers(p *ui.Painter, r ui.Rect, radius float32) {
 		for i := range 3 {
 			for j := range 3 {
 				if (i+j)%2 == 0 {
-					p.Fill(ui.Rect{X: r.X + float32(i)*half, Y: r.Y + float32(j)*half, W: half, H: half}, s.Hex("#e9e9e9"), 0)
+					p.Fill(ui.Rect{X: r.X + float32(i)*half, Y: r.Y + float32(j)*half, W: half, H: half}, checker, 0)
 				}
 			}
 		}
@@ -398,9 +398,9 @@ func (a *App) opacity(name string) {
 			Draw(func(p *ui.Painter, r ui.Rect) {
 				middle := r.Y + r.H/2
 				x := r.X + float32(a.editor.Style().Opacity/100)*(r.W-knob)
-				p.Fill(ui.Rect{X: r.X, Y: middle - line/2, W: r.W, H: line}, surface, line/2)
-				p.Fill(ui.Rect{X: r.X, Y: middle - line/2, W: x - r.X + knob/2, H: line}, s.Hex("#cdc9ff"), line/2)
-				p.Fill(ui.Rect{X: x, Y: middle - knob/2, W: knob, H: knob}, s.Hex("#3d3d3d"), knob/2)
+				p.Fill(ui.Rect{X: r.X, Y: middle - line/2, W: r.W, H: line}, buttonFill, line/2)
+				p.Fill(ui.Rect{X: r.X, Y: middle - line/2, W: x - r.X + knob/2, H: line}, sliderFill, line/2)
+				p.Fill(ui.Rect{X: x, Y: middle - knob/2, W: knob, H: knob}, sliderKnob, knob/2)
 			}).
 			OnPointer(func(v ui.PointerEvent) {
 				if v.Kind == ui.PointerPress || v.Kind == ui.PointerMove {

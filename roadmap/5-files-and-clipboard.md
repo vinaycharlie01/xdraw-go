@@ -407,6 +407,7 @@ WHAT IT DOES
 - SVG, PNG, JPEG, GIF, WebP, BMP, ICO and AVIF. Today only PNG, JPEG and GIF work.
 - Images larger than 1440 pixels on a side are made smaller. Files over 4 MiB after that are refused with `errors.fileTooBig`, unknown ones with `errors.unsupportedFileType`.
 - SVG stays SVG in the file, and is cleaned first.
+- In the dark theme SVG images are drawn inverted, as `renderElement.ts` does and the export already has it. Other images are not. `painter.dark` in `ui/draw.go` says which theme it is.
 - The id of an image is the SHA-1 of its content, as before, so that the same one is kept once.
 
 OLD SOURCE, at commit bab6b59

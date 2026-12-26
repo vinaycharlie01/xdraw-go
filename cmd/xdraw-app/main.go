@@ -61,10 +61,11 @@ func run(folder string) (err error) {
 	}
 	app, err := ui.New(ui.Config{
 		Texts: texts, Fonts: typesetter, Desk: service.NewDesk(blobs), Chooser: dialogs.New(),
-		Exporter: service.NewExporter(typesetter, time.Now),
-		Source:   source(),
-		Mac:      runtime.GOOS == "darwin",
-		Later:    func(d time.Duration, fn func()) { time.AfterFunc(d, func() { mygo.RunOnMain(fn) }) },
+		Exporter:   service.NewExporter(typesetter, time.Now),
+		Source:     source(),
+		Mac:        runtime.GOOS == "darwin",
+		Appearance: func(theme string) { mygo.Theme.SetSource(mygo.ThemeSource(theme)) },
+		Later:      func(d time.Duration, fn func()) { time.AfterFunc(d, func() { mygo.RunOnMain(fn) }) },
 	})
 	if err != nil {
 		return err

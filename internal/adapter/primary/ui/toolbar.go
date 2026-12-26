@@ -50,27 +50,6 @@ func readIcons() map[string]*ui.SVG {
 	return out
 }
 
-var (
-	ink         = s.Hex("#1b1b1f")
-	muted       = s.Hex("#b8b8b8")
-	active      = s.Hex("#030064")
-	activeFill  = s.Hex("#e0dfff")
-	hoverFill   = s.Hex("#f1f0ff")
-	buttonFill  = s.Hex("#f6f6f9")
-	surface     = s.Hex("#ececf4")
-	islandLook  = s.Of(s.Position(s.Absolute), s.Background(white), s.Radius(8), islandShade)
-	islandShade = s.Shadow(
-		s.BoxShadow{Blur: 1, Color: s.RGBA(0, 0, 0, 0.17)},
-		s.BoxShadow{Blur: 3, Color: s.RGBA(0, 0, 0, 0.08)},
-		s.BoxShadow{Y: 7, Blur: 14, Color: s.RGBA(0, 0, 0, 0.05)},
-	)
-	popupShade = s.Shadow(
-		s.BoxShadow{Blur: 1, Color: s.RGBA(0, 0, 0, 0.17)},
-		s.BoxShadow{Blur: 3, Color: s.RGBA(0, 0, 0, 0.08)},
-		s.BoxShadow{Y: 7, Blur: 14, Color: s.RGBA(0, 0, 0, 0.18)},
-	)
-)
-
 const (
 	barWidth, barHeight = 542, 44
 	barTop              = 16
@@ -120,7 +99,11 @@ func (b button) show(x, y, size float32) ui.Element {
 		el.Style(s.Background(background))
 	}
 	if !b.on {
-		el.Style(s.Hover(s.Background(hoverFill)))
+		over := hoverFill
+		if background.IsSet() {
+			over = buttonHover
+		}
+		el.Style(s.Hover(s.Background(over)))
 	}
 	el.Children(func() {
 		name := b.icon
@@ -151,7 +134,7 @@ func centered(top, height float32, content func()) {
 
 func (a *App) toolbar() {
 	centered(barTop, barHeight, func() {
-		ui.Box().Style(s.Width(barWidth), s.Height(barHeight), s.Background(white), s.Radius(8), islandShade).Children(func() {
+		ui.Box().Style(s.Width(barWidth), s.Height(barHeight), s.Background(island), s.Radius(8), islandShade).Children(func() {
 			ui.DynamicOn(func() tool.Active {
 				a.tick.Get()
 				now := a.editor.Tools().Active

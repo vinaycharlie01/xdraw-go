@@ -165,7 +165,7 @@ func (a *App) headPicker(now element.Arrowhead, atStart bool) {
 	}
 	ui.Column().Label("arrowheads").Focusable().AutoFocus().OnKey(key).Style(s.Margin(0, 0, 0, headPopup), s.Padding(headGap), s.Gap(headGap),
 		s.Font(fontNames[font.Assistant]), s.FontSize(12), s.TextColor(ink), // it is outside of the root, which has these
-		s.Background(white), s.Radius(4), popupShade).Children(func() {
+		s.Background(island), s.Radius(4), popupShade).Children(func() {
 		options(headRows(false))
 		ui.DynamicOn(a.more.Get, func(more bool) {
 			arrow := "collapse-down"

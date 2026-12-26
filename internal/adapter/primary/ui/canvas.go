@@ -7,6 +7,7 @@ import (
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
+	"github.com/vinaycharlie01/xdraw-go/internal/domain/color"
 	"github.com/vinaycharlie01/xdraw-go/internal/domain/editor"
 	"github.com/vinaycharlie01/xdraw-go/internal/domain/element"
 	"github.com/vinaycharlie01/xdraw-go/internal/domain/geom"
@@ -22,27 +23,11 @@ const (
 	sideRadius   = 4
 )
 
-var (
-	selectionColor = s.Hex("#6965db")
-	groupColor     = s.Hex("#000000")
-	lockedColor    = s.Hex("#ced4da")
-	boxColor       = s.RGBA(0, 0, 200, 0.04)
-	pointEdge      = s.Hex("#5e5ad8")
-	pointFill      = s.RGBA(255, 255, 255, 0.9)
-	middleFill     = s.RGBA(177, 151, 252, 0.7)
-	attachColor    = s.RGBA(106, 189, 252, 1)
-	sideColor      = s.RGBA(65, 65, 65, 0.5)
-	knobGlow       = s.RGBA(105, 101, 219, 0.4)
-	focusEdge      = s.RGBA(134, 131, 226, 0.6)
-	focusHover     = s.RGBA(134, 131, 226, 0.9)
-	white          = s.Hex("#ffffff")
-	guideColor     = s.Hex("#ff6b6b")
-)
-
 // paint draws the drawing, and what shows the selection over it.
 func (a *App) paint(p *ui.Painter, r ui.Rect) {
 	e, v := a.editor, a.editor.View()
-	p.Fill(r, paint(e.Background(), 1), 0)
+	dark := p.Theme().Dark
+	p.Fill(r, paint(color.Themed(e.Background(), dark), 1), 0)
 	zoom := float32(v.Zoom)
 	from, to := v.Scene(geom.Point{}), v.Scene(geom.Point{float64(r.W), float64(r.H)})
 	p.Transform(ui.Matrix{A: zoom, D: zoom, X: float32(v.Scroll[0]) * zoom, Y: float32(v.Scroll[1]) * zoom}, func() {
@@ -266,13 +251,13 @@ func (a *App) selection(p *ui.Painter) {
 		q := v.Pixel(h.Center)
 		const half = editor.HandleSize / 2
 		if h.Side == editor.Rotation {
-			dot(p, q, half, white, selectionColor)
+			dot(p, q, half, knobFill, selectionColor)
 			continue
 		}
 		p.Transform(ui.Rotation(float32(h.Angle*degrees)).Then(ui.Translation(float32(q[0]), float32(q[1]))), func() {
 			// the line lies half outside of the square
 			p.Fill(rect(-half-0.5, -half-0.5, editor.HandleSize+1, editor.HandleSize+1), selectionColor, handleRadius+0.5)
-			p.Fill(rect(-half+0.5, -half+0.5, editor.HandleSize-1, editor.HandleSize-1), white, handleRadius-0.5)
+			p.Fill(rect(-half+0.5, -half+0.5, editor.HandleSize-1, editor.HandleSize-1), knobFill, handleRadius-0.5)
 		})
 	}
 }
