@@ -13,12 +13,15 @@ import (
 
 	"github.com/vinaycharlie01/xdraw-go/internal/domain/drawing"
 	"github.com/vinaycharlie01/xdraw-go/internal/domain/export"
+	"github.com/vinaycharlie01/xdraw-go/internal/domain/rough"
 	"github.com/vinaycharlie01/xdraw-go/internal/port"
 )
 
 const (
 	// maxDrawing is the size of the largest drawing.
 	maxDrawing = 16 << 20
+	// maxWork is how much of rough.Work an export may take: a few seconds.
+	maxWork = 8_000_000
 	// maxFile is FILE_UPLOAD_MAX_BYTES of the web app.
 	maxFile = 4 << 20
 )
@@ -135,6 +138,10 @@ func (s *server) fail(w http.ResponseWriter, r *http.Request, err error) {
 		status, class, message = http.StatusPreconditionFailed, "ConflictError", "The drawing was changed meanwhile."
 	case errors.As(err, &invalid):
 		status, class, message = http.StatusBadRequest, "BadRequestError", invalid.Error()
+	case errors.Is(err, rough.ErrTooMuch):
+		status, class, message = http.StatusBadRequest, "BadRequestError", "The drawing takes too many lines to draw. Make it smaller or use solid fills."
+	case errors.Is(err, port.ErrStored):
+		status, class, message = http.StatusConflict, "ConflictError", "An image of a shared drawing can't be changed."
 	case errors.Is(err, errRequest), errors.Is(err, drawing.ErrNotDrawing), errors.Is(err, export.ErrNoFrame):
 		status, class, message = http.StatusBadRequest, "BadRequestError", err.Error()
 	case r.Context().Err() != nil:
@@ -276,8 +283,9 @@ func (s *server) svg(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, r, err)
 		return
 	}
+	request.Work = maxWork
 	svg, err := s.Exporter.SVG(r.Context(), data, request)
-	if incomplete := (*port.Incomplete)(nil); err != nil && !errors.As(err, &incomplete) {
+	if incomplete := (*port.Incomplete)(nil); err != nil && (!errors.As(err, &incomplete) || errors.Is(err, rough.ErrTooMuch)) {
 		s.fail(w, r, err)
 		return
 	}

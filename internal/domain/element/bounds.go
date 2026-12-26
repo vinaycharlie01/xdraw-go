@@ -94,7 +94,9 @@ func opsBounds(ops []rough.Op, transform func(geom.Point) geom.Point) Bounds {
 
 // linePathOps are the sketched path of a line or an arrow, as on screen.
 func (e *Element) linePathOps() []rough.Op {
-	s, err := e.linear(Look{})
+	outline := *e
+	outline.FillStyle = rough.FillSolid // only the path counts, and this fill is the fastest
+	s, err := outline.linear(Look{})
 	if err != nil || len(s.Drawables) == 0 {
 		return nil
 	}
@@ -179,7 +181,7 @@ func (m Map) linearBounds(e *Element, turned func(geom.Point) geom.Point) Bounds
 		ops := e.linePathOps()
 		if ops == nil {
 			// a broken elbow arrow is measured as straight lines
-			ops = pathOps(rough.LinearPath(e.Points, e.roughOptions(false, false)))
+			ops = pathOps(rough.LinearPath(e.Points, e.roughOptions(false, Look{})))
 		}
 		b = opsBounds(ops, place)
 	}

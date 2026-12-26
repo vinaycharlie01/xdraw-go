@@ -70,6 +70,9 @@ func hachureFill(polygons [][]Point, o *Options) []Op {
 func strokeLines(lines []hachureLine, o *Options) []Op {
 	ops := make([]Op, 0, len(lines)*4)
 	for _, l := range lines {
+		if !o.take(lineCost) {
+			return ops
+		}
 		ops = append(ops, doubleLine(l[0][0], l[0][1], l[1][0], l[1][1], o, true)...)
 	}
 	return ops
@@ -103,6 +106,9 @@ func dotFill(polygons [][]Point, o *Options) []Op {
 		x := (l[0][0]+l[1][0])/2 - gap/4
 		y0 := min(l[0][1], l[1][1])
 		for i := 0.0; i < count; i++ {
+			if !o.take(1) {
+				return ops
+			}
 			y := y0 + offset + float64(i*gap)
 			cx := x - r + float64(o.unseeded()*2*r)
 			cy := y - r + float64(o.unseeded()*2*r)
@@ -132,6 +138,9 @@ func dashedFill(polygons [][]Point, o *Options) []Op {
 			return Point{p[0] + float64(along*cos) + float64(lead*cos), p[1] + float64(along*sin) + float64(lead*sin)}
 		}
 		for i := 0.0; i < count; i++ {
+			if !o.take(lineCost) {
+				return ops
+			}
 			from := float64(i * (dash + gap))
 			a, b := at(from), at(from+dash)
 			ops = append(ops, doubleLine(a[0], a[1], b[0], b[1], o, true)...)
@@ -157,6 +166,9 @@ func zigzagLineFill(polygons [][]Point, o *Options) []Op {
 			return Point{p[0] + float64(along*cos), p[1] + float64(along*sin)}
 		}
 		for i := 0.0; i < count; i++ {
+			if !o.take(2 * lineCost) {
+				return ops
+			}
 			a, b := at(i*2*zo), at((i+1)*2*zo)
 			m := Point{
 				a[0] + float64(dz*jsnum.Cos(alpha+math.Pi/4)),
@@ -187,12 +199,12 @@ func hachureLines(polygons [][]Point, o *Options) []hachureLine {
 	}
 	angle := o.HachureAngle + 90
 	if angle == 0 {
-		return scanLines(polygons, gap, step)
+		return scanLines(polygons, gap, step, o)
 	}
 	for _, p := range polygons {
 		rotate(p, angle)
 	}
-	lines := scanLines(polygons, gap, step)
+	lines := scanLines(polygons, gap, step, o)
 	for _, p := range polygons {
 		rotate(p, -angle)
 	}
@@ -216,7 +228,7 @@ func rotate(points []Point, degrees float64) {
 type edge struct{ ymin, ymax, x, islope float64 }
 
 // scanLines fills the polygons with horizontal lines, by the even-odd rule.
-func scanLines(polygons [][]Point, gap, step float64) []hachureLine {
+func scanLines(polygons [][]Point, gap, step float64, o *Options) []hachureLine {
 	var edges []edge
 	for _, p := range polygons {
 		n := len(p)
@@ -250,6 +262,9 @@ func scanLines(polygons [][]Point, gap, step float64) []hachureLine {
 	var active []edge
 	y := edges[0].ymin
 	for iteration := 0; len(active) > 0 || len(edges) > 0; iteration++ {
+		if !o.take(float64(1 + len(active))) {
+			return nil
+		}
 		n := 0
 		for n < len(edges) && !(edges[n].ymin > y) {
 			n++

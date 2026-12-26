@@ -62,6 +62,10 @@ type Options struct {
 	PreserveVertices       bool
 	FillShapeRoughnessGain float64
 
+	// Work limits what is drawn; nil allows ShapeWork. A fill that takes more
+	// is left out, or cut short.
+	Work *Work
+
 	// Unseeded stands in for Math.random; nil is math/rand.
 	Unseeded func() float64
 
@@ -274,7 +278,7 @@ func Curve(points []Point, o Options) Drawable {
 		if o.FillStyle == FillSolid {
 			sets = append(sets, OpSet{FillPath, merged(curveThrough(points, o.fillShape()))})
 		} else if bezier, err := geom.CurveToBezier(points, 0); err == nil {
-			sets = append(sets, patternFill([][]Point{geom.PointsOnBezier(bezier, 10, (1+o.Roughness)/2)}, &o))
+			sets = append(sets, patternFill([][]Point{o.pointsOn(bezier, 10, (1+o.Roughness)/2)}, &o))
 		}
 	}
 	return finish("curve", sets, outline, o)
@@ -320,7 +324,7 @@ func SVGPath(d string, o Options) (Drawable, error) {
 	if simplified {
 		distance = 4 - 4*o.Simplification
 	}
-	outlines := pointsOnPath(segments, 1, distance)
+	outlines := pointsOnPath(segments, 1, distance, &o)
 	shape := OpSet{Path, svgPath(segments, &o)}
 
 	var sets []OpSet

@@ -11,15 +11,19 @@ import (
 	"time"
 
 	"github.com/vinaycharlie01/xdraw-go/internal/adapter/secondary/disk"
+	"github.com/vinaycharlie01/xdraw-go/internal/domain/rough"
 	"github.com/vinaycharlie01/xdraw-go/internal/port"
 	"github.com/vinaycharlie01/xdraw-go/internal/service"
 )
 
-type fakeExporter struct{ got port.ExportRequest }
+type fakeExporter struct {
+	got port.ExportRequest
+	err error
+}
 
 func (f *fakeExporter) SVG(_ context.Context, _ []byte, r port.ExportRequest) (string, error) {
 	f.got = r
-	return "<svg/>", nil
+	return "<svg/>", f.err
 }
 
 func (f *fakeExporter) PNG(context.Context, []byte, port.ExportRequest) ([]byte, error) {
@@ -178,6 +182,23 @@ func TestFiles(t *testing.T) {
 			c.expect(request{method: "GET", url: url, status: 200, want: "image"})
 		})
 	}
+}
+
+func TestExportTooMuch(t *testing.T) {
+	c, x := newClient(t)
+	x.err = &port.Incomplete{Err: rough.ErrTooMuch}
+	c.expect(request{method: "POST", url: "/api/v1/export/svg", body: "{}", status: 400, want: "too many lines"})
+	if x.got.Work != maxWork {
+		t.Errorf("the limit is %d", x.got.Work)
+	}
+}
+
+func TestReplaceSharedFile(t *testing.T) {
+	const url = "/api/v1/files/shareLinks/s/f"
+	c, _ := newClient(t)
+	c.expect(request{method: "PUT", url: url, body: "image", status: 204})
+	c.expect(request{method: "PUT", url: url, body: "junk", status: 409, want: "ConflictError"})
+	c.expect(request{method: "GET", url: url, status: 200, want: "image"})
 }
 
 func TestExportOptions(t *testing.T) {
