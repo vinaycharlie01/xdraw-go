@@ -25,6 +25,9 @@ func (e *Editor) grouped(ids map[string]bool) map[string]bool {
 }
 
 func (e *Editor) selecting(at, p geom.Point, m Modifiers) gesture {
+	if g, ok := e.editing(at, p, m); ok {
+		return g
+	}
 	if g, ok := e.handling(p, m); ok {
 		return g
 	}

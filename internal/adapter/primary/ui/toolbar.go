@@ -221,7 +221,7 @@ func (a *App) hint() string {
 	}
 	switch a.editor.Tools().Active.Type {
 	case tool.Selection:
-		return a.selectionHint(key, named, ctrl)
+		return a.selectionHint(key, named, ctrl, alt)
 	case tool.Eraser:
 		return a.Texts.Text("hints.eraserRevert", "shortcut", key(named(alt)))
 	case tool.Arrow, tool.Line:
@@ -247,7 +247,7 @@ func (a *App) hint() string {
 	}
 }
 
-func (a *App) selectionHint(key, named func(string) string, ctrl string) string {
+func (a *App) selectionHint(key, named func(string) string, ctrl, alt string) string {
 	selected := a.editor.Selection()
 	if a.editor.Writing() != nil || a.editor.Pressed() {
 		return ""
@@ -257,6 +257,12 @@ func (a *App) selectionHint(key, named func(string) string, ctrl string) string 
 	}
 	if len(selected) > 1 {
 		return ""
+	}
+	if a.editor.Edited() != nil {
+		if len(a.editor.Picked()) > 0 {
+			return a.Texts.Text("hints.lineEditor_pointSelected", "shortcut_1", key(named("delete")), "shortcut_2", key(named(ctrl)+" + D"))
+		}
+		return a.Texts.Text("hints.lineEditor_nothingSelected", "shortcut_1", key(named("shift")), "shortcut_2", key(named(alt)))
 	}
 	switch el := selected[0]; el.Type {
 	case element.Text:

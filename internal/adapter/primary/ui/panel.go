@@ -38,6 +38,7 @@ var (
 // sections are the parts of the panel.
 type sections struct {
 	stroke, background, fill, width, dash, rough, edges, arrows, text, align, opacity, selected, many, grouped bool
+	line                                                                                                       string // names the button that edits the points of a line, or ""
 }
 
 // look is what the panel shows. The opacity isn't in it, as the panel would be
@@ -82,6 +83,12 @@ func sectionsOf(e *editor.Editor) sections {
 		opacity:    !any("frame") || len(types) > 1,
 		selected:   len(selected) > 0, many: len(selected) > 1,
 		grouped: slices.ContainsFunc(selected, func(el *element.Element) bool { return len(el.GroupIDs) > 0 }),
+	}
+	if e.CanEditPoints() {
+		p.line = "labels.lineEditor.edit"
+		if selected[0].Type == element.Arrow {
+			p.line = "labels.lineEditor.editArrow"
+		}
 	}
 	p.rough = p.dash
 	p.align = any("text") || labels
@@ -245,6 +252,9 @@ func (a *App) sections(l look) {
 			}
 			if l.grouped {
 				a.square(button{icon: "ungroup", label: say("labels.ungroup"), click: a.act((*editor.Editor).Ungroup)})
+			}
+			if l.line != "" {
+				a.square(button{icon: "edit-points", label: say(l.line), click: a.act((*editor.Editor).EditPoints)})
 			}
 		})
 	})

@@ -59,7 +59,7 @@ func (e *Editor) border() (border, bool) {
 		return border{}, false
 	case 1:
 		el := selected[0]
-		if el.Locked || el.IsElbowArrow() || el.IsLinear() && len(el.Points) < 3 {
+		if el.Locked || el.ID == e.now.edited || el.IsElbowArrow() || el.IsLinear() && len(el.Points) < 3 {
 			return border{}, false
 		}
 		margin := float64(handleSpacing)
@@ -147,14 +147,10 @@ func (e *Editor) Points() (points, middles []geom.Point) {
 	if el.Elbowed {
 		return []geom.Point{points[0], points[len(points)-1]}, nil
 	}
-	if len(points) != 2 { // others are only bent once they are edited
-		return points, nil
+	for _, k := range e.middles(m, el) {
+		middles = append(middles, k.at)
 	}
-	middle := geom.Center(points[0], points[1])
-	if path := m.Path(el); len(path.Curves) == 1 {
-		middle = path.Curves[0].At(0.5)
-	}
-	return points, []geom.Point{middle}
+	return points, middles
 }
 
 // handling starts dragging a point or handle, if there is one at a place.
@@ -188,7 +184,7 @@ type knob struct {
 // knobAt returns the knob at a place on the canvas, if there is one.
 func (e *Editor) knobAt(p geom.Point) (knob, bool) {
 	near := (PointSize + 1) / e.view.Zoom
-	points, middles := e.Points()
+	points, _ := e.Points()
 	for i, at := range slices.Backward(points) {
 		if geom.Distance(at, p) < near {
 			return knob{at: at, index: i}, true
@@ -197,9 +193,11 @@ func (e *Editor) knobAt(p geom.Point) (knob, bool) {
 	if s, ok := e.segmentAt(p); ok {
 		return knob{at: s.Middle, index: s.Index, segment: true}, true
 	}
-	for i, at := range middles {
-		if geom.Distance(at, p) <= near && geom.Distance(points[i], points[i+1])*e.view.Zoom >= 4*PointSize {
-			return knob{at: at, index: i + 1, middle: true}, true
+	if len(points) > 0 {
+		for _, k := range e.middles(e.byID(), e.Selection()[0]) {
+			if geom.Distance(k.at, p) <= near {
+				return k, true
+			}
 		}
 	}
 	return knob{}, false

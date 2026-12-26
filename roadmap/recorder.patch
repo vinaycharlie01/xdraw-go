@@ -1,5 +1,5 @@
 diff --git a/backend/tools/uiparity/play.go b/backend/tools/uiparity/play.go
-index b59389a..c5851ea 100644
+index b59389a..0c925a2 100644
 --- a/backend/tools/uiparity/play.go
 +++ b/backend/tools/uiparity/play.go
 @@ -50,7 +50,11 @@ var modifiers = map[string]chromedp.Modifier{
@@ -28,9 +28,12 @@ index b59389a..c5851ea 100644
  	case "key":
  		return steps(key(input.DispatchKeyEventTypeRawKeyDown, what, held), key(input.DispatchKeyEventTypeKeyUp, what, held)), nil
  	case "type":
-@@ -90,9 +101,13 @@ func parse(step string) (action, error) {
+@@ -88,11 +99,15 @@ func parse(step string) (action, error) {
+ 	case err != nil:
+ 		return nil, fmt.Errorf("%w: %w", wrong, err)
  	case verb == "double" && len(points) == 1:
- 		return steps(drag(points, held), click(points[0], 2)), nil
+-		return steps(drag(points, held), click(points[0], 2)), nil
++		return holding(held, steps(drag(points, held), click(points[0], 2, held))), nil
  	case verb == "tap" && len(points) == 1, verb == "drag" && len(points) > 1:
 -		return drag(points, held), nil
 +		return holding(held, drag(points, held)), nil
@@ -78,6 +81,19 @@ index b59389a..c5851ea 100644
  }
  
  func mouse(kind input.DispatchMouseEventType, at point, held chromedp.Modifier, down bool) action {
+@@ -147,10 +174,10 @@ func mouse(kind input.DispatchMouseEventType, at point, held chromedp.Modifier,
+ 	return send(params)
+ }
+ 
+-func click(at point, count int64) action {
++func click(at point, count int64, held chromedp.Modifier) action {
+ 	press := input.DispatchMouseEventParams{
+ 		Type: input.DispatchMouseEventTypeMousePressed, X: at[0], Y: at[1],
+-		Button: input.MouseButtonLeft, Buttons: 1, ClickCount: count,
++		Button: input.MouseButtonLeft, Buttons: 1, ClickCount: count, Modifiers: int64(held),
+ 	}
+ 	release := press
+ 	release.Type, release.Buttons = input.DispatchMouseEventTypeMouseReleased, 0
 @@ -240,6 +267,12 @@ func readOutcome(document string) (outcome, error) {
  	state := saved.AppState
  	o.Tool, o.Locked = state.ActiveTool.Type, state.ActiveTool.Locked

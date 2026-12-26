@@ -20,10 +20,11 @@ type history struct {
 type change struct {
 	elements map[string][2]*element.Element // before and after; nil if there is none
 	selected map[string]bool                // whether it became selected, or stopped being so
+	edited   [2]string                      // the line whose points are edited, before and after
 }
 
 func (c change) reversed() change {
-	r := change{elements: make(map[string][2]*element.Element, len(c.elements)), selected: make(map[string]bool, len(c.selected))}
+	r := change{elements: make(map[string][2]*element.Element, len(c.elements)), selected: make(map[string]bool, len(c.selected)), edited: [2]string{c.edited[1], c.edited[0]}}
 	for id, pair := range c.elements {
 		r.elements[id] = [2]*element.Element{pair[1], pair[0]}
 	}
@@ -34,7 +35,7 @@ func (c change) reversed() change {
 }
 
 func between(a, b content) change {
-	c := change{elements: map[string][2]*element.Element{}, selected: map[string]bool{}}
+	c := change{elements: map[string][2]*element.Element{}, selected: map[string]bool{}, edited: [2]string{a.edited, b.edited}}
 	old := element.NewMap(a.elements)
 	for _, el := range b.elements {
 		if before := old[el.ID]; before != el {
@@ -62,7 +63,7 @@ func between(a, b content) change {
 func (e *Editor) capture() {
 	c := between(e.history.known, e.now)
 	e.history.known = e.now
-	if len(c.elements) == 0 && len(c.selected) == 0 {
+	if len(c.elements) == 0 && len(c.selected) == 0 && c.edited[0] == c.edited[1] {
 		return
 	}
 	e.history.undo = append(e.history.undo, c)
@@ -79,6 +80,7 @@ func (e *Editor) travel(from, to *[]change, back bool) {
 	if e.busy() || e.writing != nil {
 		return
 	}
+	e.dropLoose()
 	for seen := false; !seen && len(*from) > 0; {
 		last := len(*from) - 1
 		c := (*from)[last]
@@ -141,6 +143,13 @@ func (e *Editor) apply(c change) bool {
 		}
 	}
 	e.selectOnly(selected)
+	if to := c.edited[1]; to != c.edited[0] {
+		seen = true
+		e.now.edited, e.picking = "", picking{}
+		if selected[to] {
+			e.now.edited = to
+		}
+	}
 	e.revision++
 	return seen
 }

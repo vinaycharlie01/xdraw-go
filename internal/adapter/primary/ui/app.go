@@ -278,7 +278,7 @@ func (a *App) point(p ui.PointerEvent) {
 		a.do(func(e *editor.Editor) {
 			e.Up(a.at, m)
 			if a.clicks == 2 && p.Kind == ui.PointerRelease {
-				e.DoubleClick(a.at)
+				e.DoubleClick(a.at, m)
 			}
 		})
 	default:

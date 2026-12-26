@@ -64,10 +64,16 @@ type Step struct {
 // Different says why the port does something else than the React app in a case.
 // Those are left out, and listed here so that nobody takes them for done.
 var Different = map[string]string{
-	"bind label the arrow":     "the React app saves where the label was before the shape moved, and puts it on the arrow when it draws; the port saves where it is",
-	"elbow labelled follows":   "the same as for the label of any other arrow",
-	"elbow end dragged to top": "the React app doesn't bind the end when the very last move of the pointer changed how many corners the arrow has; the port always binds it where it was dropped",
-	"zoom in to the end":       "the React app loses a turn of the wheel right after it zoomed; the port doesn't",
+	"bind label the arrow":          "the React app saves where the label was before the shape moved, and puts it on the arrow when it draws; the port saves where it is",
+	"elbow labelled follows":        "the same as for the label of any other arrow",
+	"elbow end dragged to top":      "the React app doesn't bind the end when the very last move of the pointer changed how many corners the arrow has; the port always binds it where it was dropped",
+	"zoom in to the end":            "the React app loses a turn of the wheel right after it zoomed; the port doesn't",
+	"points labelled drag the end":  "the same as for the label of any other arrow",
+	"points bound click the arrow":  "the React app lets go of the end of a bound arrow when its line is clicked while its points are edited; the port only picks no point",
+	"points undo deleting all":      "the React app needs a second Ctrl + Z to bring back a line all points of which were deleted, and doesn't select it; the port does it with one",
+	"points undo dragging the line": "the React app can't undo anything anymore after a line was dragged while its points are edited; the port undoes the drag",
+	"points alt move then escape":   "the React app keeps the point that follows the pointer with Alt when Escape is pressed; the port drops it, as it does without Alt",
+	"points alt and shift click":    "the React app locks the angle of a new point from the last point but one until the pointer moves again; the port always does from the last",
 }
 
 // seeded are cases that turn or resize a curved line, or snap to one. Its box is that of the

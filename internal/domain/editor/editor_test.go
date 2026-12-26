@@ -107,7 +107,7 @@ func play(t *testing.T, e *editor.Editor, step string, at *geom.Point) {
 	case "double":
 		drag(s.Points)
 		drag(s.Points)
-		e.DoubleClick(s.Points[0])
+		e.DoubleClick(s.Points[0], s.Held)
 	case "move":
 		move(s.Points)
 	case "wheel":

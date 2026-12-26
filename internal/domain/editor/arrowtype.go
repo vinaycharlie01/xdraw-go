@@ -61,6 +61,7 @@ func (e *Editor) SetArrowType(t ArrowType) {
 		return
 	}
 	e.arrowType = t
+	e.stopEditing()
 	e.revision++
 	ids := e.moved(e.now.elements)
 	for _, el := range e.now.elements {

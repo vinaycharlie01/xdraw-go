@@ -2,11 +2,11 @@
 
 What the desktop app in Go has of the web app it replaces, and what is still missing. The goal is the same features, look and behavior. The list was made from the source of the web app: its actions, tools, shortcuts, menus and dialogs.
 
-**83 features are pending.** They are done one by one, from top to bottom.
+**82 features are pending.** They are done one by one, from top to bottom.
 
 | Phase | Done | Pending |
 | --- | --- | --- |
-| [1. Arrows and lines](#1-arrows-and-lines) | 5 | 6 |
+| [1. Arrows and lines](#1-arrows-and-lines) | 6 | 5 |
 | [2. Selecting and arranging](#2-selecting-and-arranging) | 1 | 14 |
 | [3. Shapes, text and style](#3-shapes-text-and-style) | 0 | 20 |
 | [4. Look of the app](#4-look-of-the-app) | 0 | 18 |
@@ -14,7 +14,7 @@ What the desktop app in Go has of the web app it replaces, and what is still mis
 | [6. Library, charts and diagrams](#6-library-charts-and-diagrams) | 0 | 4 |
 | [7. Working together](#7-working-together) | 0 | 6 |
 | [8. AI and the web](#8-ai-and-the-web) | 0 | 4 |
-| **Total** | **6** | **83** |
+| **Total** | **7** | **82** |
 
 S, M and L are the sizes of the work: small, medium, large. The names after it are where the feature is in the old source, under `frontend/packages` or `frontend/xdraw-app` of commit `bab6b59`.
 
@@ -40,7 +40,7 @@ First, as most drawings use them.
 - [x] **1.3** Arrow types to choose: sharp, curved, elbow (`A` again switches) · M · `changeArrowType`
 - [x] **1.4** Elbow arrows that find their way around shapes, with segments to drag · L · `element/elbowArrow.ts`
 - [x] **1.5** Arrowheads to choose for both ends, 14 kinds and none · S · `changeArrowhead`
-- [ ] [**1.6**](roadmap/1-arrows-and-lines.md#16-edit-the-points-of-a-line) Edit the points of a line one by one: add, delete, select several (Ctrl+Enter) · M · `toggleLinearEditor`
+- [x] **1.6** Edit the points of a line one by one: add, delete, select several (Ctrl+Enter) · M · `toggleLinearEditor`
 - [ ] [**1.7**](roadmap/1-arrows-and-lines.md#17-lines-and-polygons) Close a line into a polygon, and open it · S · `togglePolygon`
 - [ ] [**1.8**](roadmap/1-arrows-and-lines.md#18-text-at-the-end-of-an-arrow) Text at the end of an arrow · M · `element/arrowEndpointText.ts`
 - [ ] [**1.9**](roadmap/1-arrows-and-lines.md#19-settings-for-attaching-arrows) Settings: attach arrows, snap to the middle of sides · S · `arrowBinding`, `midpointSnapping`
@@ -152,7 +152,7 @@ The server part of AI exists.
 
 ## Done
 
-758 of 762 recorded cases give the same result as in the old app. They cover the features below and those ticked above, not the pending ones. The other 4 are under [Different on purpose](#different-on-purpose).
+882 of 892 recorded cases give the same result as in the old app. They cover the features below and those ticked above, not the pending ones. The other 10 are under [Different on purpose](#different-on-purpose).
 
 **Tools**
 
@@ -168,7 +168,7 @@ The server part of AI exists.
 - [x] Move, resize, turn, duplicate, delete, nudge with the arrow keys
 - [x] Group and ungroup; four ways to reorder
 - [x] Labels in shapes and on arrows, with wrapping; sticky notes that fit their text
-- [x] Drag the points of a line or arrow, and bend it
+- [x] Drag the points of a line or arrow, and bend it; edit them one by one, with Ctrl+Enter, a double click on a line or a button in the panel
 - [x] Frames that hold, move and drop what is in them
 - [x] Arrows that attach to shapes and follow them; sharp, curved and elbow ones, to choose in the panel or with `A`
 - [x] Arrowheads for both ends of an arrow, with a key for most of them
@@ -196,6 +196,12 @@ The server part of AI exists.
 
 - An elbow arrow's end always attaches to the shape it is dropped on. In the old app it doesn't when the last move of the pointer changed how many corners the arrow has.
 - The label of an arrow is saved where it is. The old app saves where it was before the shape moved, and only draws it in the right place.
+- While the points of a line are edited:
+  - One Ctrl+Z brings back a line all points of which were deleted. The old app needs two, and doesn't select it.
+  - Dragging the whole line can be undone. In the old app nothing can be undone after that.
+  - Clicking the line of an attached arrow leaves it attached. The old app lets go of its end.
+  - Escape drops the new point that follows the pointer with Alt. The old app keeps it.
+  - Alt+Shift+click always locks the angle from the last point. In the old app it is the one before that until the pointer moves again.
 - Every turn of the wheel zooms. The old app loses one right after it zoomed.
 - While resizing and drawing, the guides show at once. In the old app they show one movement of the pointer late.
 - The old app says "Double-click to toggle the arrowhead" over the end of an arrow, but a double click there writes its label. The port does the same, without saying otherwise.

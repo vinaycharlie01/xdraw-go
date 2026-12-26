@@ -2,6 +2,7 @@ package ui
 
 import (
 	"math"
+	"slices"
 
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
@@ -196,8 +197,17 @@ func (a *App) selection(p *ui.Painter) {
 	if len(selected) == 0 {
 		return
 	}
-	a.glow(p)
 	defer a.focuses(p)
+	if e.Edited() != nil {
+		// drawn twice as in the React app, so that the line hardly shines through
+		a.points(p)
+		a.points(p)
+		if !e.Pressed() {
+			a.glow(p)
+		}
+		return
+	}
+	a.glow(p)
 	if e.Drawing() {
 		return
 	}
@@ -240,15 +250,7 @@ func (a *App) selection(p *ui.Painter) {
 	if !alone {
 		around(m.CommonBounds(selected), borderGap, 0, selectionColor, 2, 2)
 	}
-	points, middles := e.Points()
-	for _, at := range middles {
-		q := v.Pixel(at)
-		p.FillPath(new(ui.Path).Circle(float32(q[0]), float32(q[1]), pointRadius), middleFill)
-	}
-	for _, at := range points {
-		q := v.Pixel(at)
-		dot(p, q, pointRadius, pointFill, pointEdge)
-	}
+	a.points(p)
 	for _, part := range e.Segments() {
 		q := v.Pixel(part.Middle)
 		if part.Pinned {
@@ -275,9 +277,53 @@ func (a *App) selection(p *ui.Painter) {
 	}
 }
 
-// glow marks the point of a line under the pointer.
+// points shows the points of the selected line, larger while they are edited. It
+// ports renderLinearPointHandles.
+func (a *App) points(p *ui.Painter) {
+	e, v := a.editor, a.editor.View()
+	points, middles := e.Points()
+	edited, picked := e.Edited(), e.Picked()
+	last := len(points) - 1
+	for i, at := range points {
+		radius, chosen := float32(pointRadius), slices.Contains(picked, i)
+		polygon := edited != nil && edited.Polygon && i == last
+		if edited != nil {
+			radius = editor.PointSize
+			chosen = chosen || polygon && slices.Contains(picked, 0)
+		}
+		fill := pointFill
+		if chosen {
+			fill = focusHover
+		}
+		if i > 0 && !polygon {
+			other := points[i-1]
+			if i == last {
+				other = points[0]
+			}
+			if at.Equal(other, 2/v.Zoom) { // both are to be seen
+				radius *= 1.5
+				if !chosen {
+					fill = s.RGBA(0, 0, 0, 0)
+				}
+			}
+		}
+		dot(p, v.Pixel(at), radius, fill, pointEdge)
+	}
+	for _, at := range middles {
+		q := v.Pixel(at)
+		p.FillPath(new(ui.Path).Circle(float32(q[0]), float32(q[1]), pointRadius), middleFill)
+	}
+}
+
+// glow marks the point of a line under the pointer, unless it is picked.
 func (a *App) glow(p *ui.Painter) {
 	if at, ok := a.editor.KnobAt(a.at); ok {
+		points, _ := a.editor.Points()
+		for _, i := range a.editor.Picked() {
+			if i < len(points) && points[i] == at {
+				return
+			}
+		}
 		q := a.editor.View().Pixel(at)
 		p.FillPath(new(ui.Path).Circle(float32(q[0]), float32(q[1]), editor.PointSize), knobGlow)
 	}
