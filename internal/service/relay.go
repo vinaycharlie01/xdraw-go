@@ -12,6 +12,9 @@ import (
 // ones that follow it.
 const followers = "follow@"
 
+// maxRooms is how many rooms a member can be in. The web app joins one.
+const maxRooms = 16
+
 // Relay implements port.Relay. It takes the place of xdraw-room.
 type Relay struct {
 	mu    sync.Mutex
@@ -60,6 +63,9 @@ func (r *Relay) Join(p port.Peer, room string, f port.MessageFormat) {
 		return
 	}
 	if _, joined := m.rooms[room]; !joined {
+		if len(m.rooms) >= maxRooms {
+			return
+		}
 		r.rooms[room] = append(r.rooms[room], m)
 	}
 	m.rooms[room] = f
