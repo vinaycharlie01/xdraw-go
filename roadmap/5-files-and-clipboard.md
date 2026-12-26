@@ -3,7 +3,6 @@
 Prompts for the pending tasks of this phase of the [roadmap](../ROADMAP.md). Copy one into an AI that works in this repository. How they are used, and what all have in common, is in the [README](README.md).
 
 - [5.2 Export dialog](#52-export-dialog)
-- [5.3 Open a picture with its drawing](#53-open-a-picture-with-its-drawing)
 - [5.4 Copy as a picture](#54-copy-as-a-picture)
 - [5.5 Save to the same file](#55-save-to-the-same-file)
 - [5.6 Paste everything](#56-paste-everything)
@@ -48,47 +47,6 @@ TAKE CARE
 
 OTHER TASKS
 It builds on: 4.9 for the dialog, 5.1 for PNG. Check in ROADMAP.md what is done.
-
-DONE WHEN
-- The app does all of the above, and looks like the old app.
-- What can be recorded is in cases.json and passes on the editor and in the window. The rest has tables of tests.
-- `task check` passes, with no test removed, skipped or weakened.
-- ROADMAP.md and this prompt are updated in the same commit, as roadmap/README.md says.
-Then tell what you did, what you checked and how, and what is still different.
-```
-
-## 5.3 Open a picture with its drawing
-
-```text
-You work on Xdraw, a whiteboard app that is ported from TypeScript to Go. You are in its repository.
-Do task 5.3 of ROADMAP.md, "Open a picture with its drawing", completely, and no other task.
-
-First read CLAUDE.md, backend/README.md and roadmap/README.md, and follow them. They say how to run the old app, record its behavior, and check your work. The old app decides: if this prompt and its source disagree, follow the source, and say so at the end.
-
-GOAL
-A person opens a PNG or SVG that was exported with the drawing in it.
-
-WHAT IT DOES
-- "Open" takes `.png` and `.svg`. If a drawing is in it, that is opened. If not, the message is `alerts.cannotRestoreFromImage`.
-- Files of Excalidraw work too, by their own names for the data.
-
-OLD SOURCE, at commit bab6b59
-- frontend/packages/xdraw/data/blob.ts
-- frontend/packages/xdraw/data/image.ts
-- frontend/packages/xdraw/data/encode.ts
-- frontend/packages/common/src/constants.ts
-
-OLD TESTS, for more cases
-- frontend/packages/xdraw/tests/export.test.tsx
-
-WHERE IT GOES
-- Reading in `backend/internal/domain/drawing`, called where `backend/internal/adapter/primary/ui/menus.go` opens a file. The chooser is in `backend/internal/adapter/secondary/dialogs`.
-
-WHAT TO TEST
-- No steps to record. Make files with the old app, put them into `testdata`, and read them in a table: PNG, SVG, one of Excalidraw, one without a drawing, one cut in half.
-
-TAKE CARE
-- The data is compressed and has its own encoding (`bstring`). A file comes from outside: limit the size of what is unpacked.
 
 DONE WHEN
 - The app does all of the above, and looks like the old app.

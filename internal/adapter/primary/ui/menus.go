@@ -126,7 +126,7 @@ func (a *App) extraTools() {
 			ui.Box().Style(s.Width(menuWidth), s.Height(2*itemStep+15), s.Margin(0, 0, 0, barWidth-menuWidth), s.Background(island), s.Radius(8), islandShade).Children(func() {
 				a.items(
 					item{"frame", capitalize(say("toolBar.frame")), "F", a.act(func(e *editor.Editor) { e.ClickTool(tool.Frame) }), nil},
-					item{"image", capitalize(say("toolBar.image")), "9", a.open, nil},
+					item{"image", capitalize(say("toolBar.image")), "9", a.insertImage, nil},
 				)
 			})
 		})

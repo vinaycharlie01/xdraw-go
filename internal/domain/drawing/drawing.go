@@ -35,6 +35,11 @@ type File struct {
 // DefaultBackground is the color of a new canvas.
 const DefaultBackground = "#ffffff"
 
+// isDrawing knows the types of drawings. "excalidraw" is from before the
+// rename to xdraw, and from the editor it was forked from: it is read, never
+// written.
+func isDrawing(kind string) bool { return kind == "xdraw" || kind == "excalidraw" }
+
 // Read decodes a drawing. newID names the elements that have no id of their
 // own, or one that is taken.
 func Read(data []byte, newID func() string) (*Drawing, error) {
@@ -47,9 +52,7 @@ func Read(data []byte, newID func() string) (*Drawing, error) {
 	if err := json.Unmarshal(data, &content); err != nil {
 		return nil, fmt.Errorf("%w: %w", ErrNotDrawing, err)
 	}
-	// "excalidraw" is the type of drawings from before the rename to xdraw, and
-	// from the editor it was forked from: they are read, never written.
-	if content.Type != "xdraw" && content.Type != "excalidraw" {
+	if !isDrawing(content.Type) {
 		return nil, fmt.Errorf("%w: its type is %q", ErrNotDrawing, content.Type)
 	}
 	d := &Drawing{Background: DefaultBackground, Files: content.Files}

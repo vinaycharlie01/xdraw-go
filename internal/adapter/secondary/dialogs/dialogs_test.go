@@ -4,7 +4,10 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"slices"
 	"testing"
+
+	"github.com/egoist/mygo"
 
 	"github.com/vinaycharlie01/xdraw-go/internal/port"
 )
@@ -29,13 +32,36 @@ func TestOpen(t *testing.T) {
 		{name: "no dialog", fails: errDialog, err: errDialog},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
-			d := Dialogs{ask: func() ([]string, error) { return tt.paths, tt.fails }}
-			name, data, err := d.Open(t.Context())
+			d := Dialogs{ask: func(mygo.FileFilter) ([]string, error) { return tt.paths, tt.fails }}
+			name, data, err := d.Open(t.Context(), port.DrawingFile)
 			if !errors.Is(err, tt.err) || string(data) != tt.want {
 				t.Fatalf("%q, %v; want %q, %v", data, err, tt.want, tt.err)
 			}
 			if err == nil && name != "a.xdraw" {
 				t.Errorf("name %q", name)
+			}
+		})
+	}
+}
+
+func TestFilters(t *testing.T) {
+	for _, tt := range []struct {
+		name     string
+		kind     port.FileKind
+		shown    []string
+		notShown string
+	}{
+		{"drawings", port.DrawingFile, []string{"xdraw", "excalidraw", "json", "png", "svg"}, "gif"},
+		{"images", port.ImageFile, []string{"png", "jpg", "jpeg", "gif"}, "xdraw"},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			var got []string
+			d := Dialogs{ask: func(f mygo.FileFilter) ([]string, error) { got = f.Extensions; return nil, nil }}
+			if _, _, err := d.Open(t.Context(), tt.kind); !errors.Is(err, port.ErrCancelled) {
+				t.Fatal(err)
+			}
+			if !slices.Equal(got, tt.shown) || slices.Contains(got, tt.notShown) {
+				t.Errorf("shows %v, want %v", got, tt.shown)
 			}
 		})
 	}
