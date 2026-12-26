@@ -48,7 +48,7 @@ func TestSVG(t *testing.T) {
 			if c.ctx == nil {
 				c.ctx = t.Context()
 			}
-			svg, err := NewExporter(c.fonts, time.Now).SVG(c.ctx, []byte(c.file), c.request)
+			svg, err := NewExporter(c.fonts, nil, time.Now).SVG(c.ctx, []byte(c.file), c.request)
 			if !errors.Is(err, c.err) {
 				t.Fatalf("error %v, want %v", err, c.err)
 			}

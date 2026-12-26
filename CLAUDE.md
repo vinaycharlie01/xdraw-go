@@ -11,6 +11,7 @@ What is still missing is in `ROADMAP.md`. Each task there links to a prompt in `
 | `cmd/xdraw-app` | The desktop app. The rules are in `internal/domain/editor`, the window in `internal/adapter/primary/ui` |
 | `cmd/xdraw-server` | The backend, over HTTP |
 | `cmd/xdraw` | The export on the command line |
+| `cmd/xdraw-mcp-go` | The MCP server, for AI apps to draw with. The tools are in `internal/adapter/primary/mcp`, what they do in `service.Drawings` |
 
 ## Commands
 

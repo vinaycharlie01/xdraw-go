@@ -62,6 +62,7 @@ type Editor struct {
 	guiding   guiding
 	document  document
 	revision  int
+	stepping  bool   // several changes are one step
 	highest   string // the largest index given so far
 }
 

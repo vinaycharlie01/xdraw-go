@@ -125,8 +125,9 @@ func (e *Editor) place(el *element.Element) {
 	e.insertBelow(frame.ID, el)
 }
 
-func (e *Editor) shaping(from geom.Point, t element.Type) gesture {
-	el := e.newElement(t, from)
+// newShape is newElement for a shape. Notes and frames have colors of their own.
+func (e *Editor) newShape(t element.Type, p geom.Point) *element.Element {
+	el := e.newElement(t, p)
 	switch t {
 	case element.StickyNote:
 		el.BackgroundColor = stickyColor
@@ -138,6 +139,11 @@ func (e *Editor) shaping(from geom.Point, t element.Type) gesture {
 		el.StrokeStyle, el.FillStyle = element.StrokeSolid, "solid"
 	default:
 	}
+	return el
+}
+
+func (e *Editor) shaping(from geom.Point, t element.Type) gesture {
+	el := e.newShape(t, from)
 	e.place(el)
 	start, dragged := e.guiding.origin, setOf(el)
 	move := func(at geom.Point, m Modifiers) {
@@ -522,16 +528,22 @@ func (e *Editor) finish(id string) {
 		e.done(nil)
 		return
 	}
-	if el.Type == element.Line && len(el.Points) > 2 && element.IsLoop(el.Points, e.view.Zoom) {
-		e.changeOne(id, func(el *element.Element) {
-			points := append([]geom.Point{}, el.Points...)
-			points[len(points)-1] = points[0]
-			setPoints(el, points)
-			el.Polygon = true
-		})
-	}
+	e.closeLoop(el)
 	e.done(e.find(id))
 	e.capture()
+}
+
+// closeLoop makes a line a polygon if its ends meet.
+func (e *Editor) closeLoop(el *element.Element) {
+	if el.Type != element.Line || len(el.Points) < 3 || !element.IsLoop(el.Points, e.view.Zoom) {
+		return
+	}
+	e.changeOne(el.ID, func(el *element.Element) {
+		points := append([]geom.Point{}, el.Points...)
+		points[len(points)-1] = points[0]
+		setPoints(el, points)
+		el.Polygon = true
+	})
 }
 
 // together are an element, its label or what it is the label of, and the rest

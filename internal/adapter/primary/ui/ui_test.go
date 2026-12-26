@@ -20,6 +20,7 @@ import (
 
 	"github.com/vinaycharlie01/xdraw-go/internal/adapter/secondary/fonts"
 	"github.com/vinaycharlie01/xdraw-go/internal/adapter/secondary/fonts/files"
+	"github.com/vinaycharlie01/xdraw-go/internal/adapter/secondary/raster"
 	"github.com/vinaycharlie01/xdraw-go/internal/domain/editor"
 	"github.com/vinaycharlie01/xdraw-go/internal/domain/editor/editortest"
 	"github.com/vinaycharlie01/xdraw-go/internal/domain/element"
@@ -111,7 +112,7 @@ func open(t *testing.T, f *fonts.Fonts, d *desk) *window {
 	c := &chooser{saved: map[string][]byte{}}
 	a, err := New(Config{
 		Texts: texts, Fonts: f, Desk: d, Chooser: c,
-		Exporter: service.NewExporter(f, func() time.Time { return now }),
+		Exporter: service.NewExporter(f, raster.New(f), func() time.Time { return now }),
 		Source: editor.Source{
 			ID:     func() string { n++; return "id" + strconv.Itoa(n) },
 			Random: func() float64 { n++; return float64(n) },

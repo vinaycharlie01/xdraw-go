@@ -61,6 +61,9 @@ func between(a, b content) change {
 
 // capture ends a step.
 func (e *Editor) capture() {
+	if e.stepping {
+		return
+	}
 	c := between(e.history.known, e.now)
 	e.history.known = e.now
 	if len(c.elements) == 0 && len(c.selected) == 0 && c.edited[0] == c.edited[1] {
@@ -71,6 +74,12 @@ func (e *Editor) capture() {
 		e.history.redo = nil
 	}
 }
+
+// Undo takes the last step back, and Redo makes it again.
+func (e *Editor) Undo() { e.undo() }
+
+// Redo makes the step again that was undone last.
+func (e *Editor) Redo() { e.redo() }
 
 func (e *Editor) undo() { e.travel(&e.history.undo, &e.history.redo, true) }
 func (e *Editor) redo() { e.travel(&e.history.redo, &e.history.undo, false) }

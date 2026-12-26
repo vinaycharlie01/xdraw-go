@@ -22,7 +22,7 @@
 - ✍️ **Hand-drawn style**: shapes, arrows and text that look sketched, with a choice of fonts.
 - ⚒️ **Tools**: rectangle, diamond, ellipse, arrow, line, free-draw, text, sticky notes, frames, images and eraser.
 - 🖱️ **Editing**: resize, turn, group, order, label, copy and paste, undo and redo.
-- 🖼️ **Files**: opens and saves `.xdraw` files, reads `.excalidraw` ones, and exports SVG.
+- 🖼️ **Files**: opens and saves `.xdraw` files, reads `.excalidraw` ones, and exports SVG. On the command line and through an AI also PNG.
 - 💾 **Autosave**: your drawing is there when you start it again.
 - 🪶 **Go alone**: one program, without a browser or web page inside.
 
@@ -41,6 +41,46 @@ task app
 Without Task: `cd backend && go run ./cmd/xdraw-app`.
 
 `task check` runs all tests and linters. It also needs [golangci-lint](https://golangci-lint.run/docs/welcome/install/). `task` lists the other commands.
+
+## Draw with an AI
+
+`xdraw-mcp-go` is an [MCP](https://modelcontextprotocol.io) server: it lets Claude and other AI apps draw in `.xdraw` files, by the same rules as the desktop app. It is one program in Go, without a window, and has no AI or key of its own. Build it in the folder of this repository:
+
+```bash
+go build -o bin/ ./cmd/xdraw-mcp-go
+```
+
+Then tell the AI app to start it, with the folder for the drawings. Nothing outside of that folder is read or written.
+
+- Claude Code: `claude mcp add xdraw -- /path/to/bin/xdraw-mcp-go -folder /path/to/drawings`
+- Claude Desktop, in `claude_desktop_config.json`, and Cursor, in `.cursor/mcp.json`:
+
+  ```json
+  {
+    "mcpServers": {
+      "xdraw": { "command": "/path/to/bin/xdraw-mcp-go", "args": ["-folder", "/path/to/drawings"] }
+    }
+  }
+  ```
+
+- VS Code, in `.vscode/mcp.json`: the same, but with `servers` instead of `mcpServers`.
+
+Then ask for a drawing, such as "Draw how a user signs in, and save it as a PNG".
+
+| Tool | Does |
+| --- | --- |
+| `create_drawing`, `open_drawing` | Makes a drawing, or opens one. Of an `.excalidraw` file it makes a copy |
+| `create_graph` | Draws boxes and arrows, and places them itself |
+| `create_from_mermaid` | Draws a Mermaid flowchart or sequence diagram |
+| `add_elements`, `update_elements`, `delete_elements` | Changes shapes, texts, sticky notes, frames, lines and arrows |
+| `organize_elements` | Groups, ungroups, duplicates, and moves to the front or back |
+| `undo`, `redo` | Takes back what these tools did, while the server runs |
+| `describe_drawing` | Lists what is in a drawing |
+| `export_svg`, `export_png` | Saves an image, in light or dark colors |
+
+Each change is saved right away. The desktop app doesn't notice that a file changed: open it again there to see the change, and before you save it.
+
+`xdraw export -o picture.png drawing.xdraw` saves a PNG without an AI. A PNG has no emojis, as the fonts of Xdraw have none; an SVG shows those of the system.
 
 ## The server
 

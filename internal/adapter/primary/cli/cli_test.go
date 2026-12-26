@@ -23,6 +23,11 @@ func (f *fakeExporter) SVG(_ context.Context, file []byte, r port.ExportRequest)
 	return "<svg/>", f.err
 }
 
+func (f *fakeExporter) PNG(_ context.Context, file []byte, r port.ExportRequest) ([]byte, error) {
+	f.file, f.got = string(file), r
+	return []byte("pixels"), f.err
+}
+
 func TestRun(t *testing.T) {
 	broken := errors.New("broken")
 	for name, c := range map[string]struct {
@@ -76,5 +81,16 @@ func TestFlags(t *testing.T) {
 	}
 	if svg, err := os.ReadFile(out); err != nil || string(svg) != "<svg/>" { //nolint:gosec // in the test's own folder
 		t.Errorf("file %q, %v", svg, err)
+	}
+}
+
+func TestRunPNG(t *testing.T) {
+	out := filepath.Join(t.TempDir(), "a.PNG")
+	c := CLI{Exporter: &fakeExporter{}, Stdin: strings.NewReader(""), Stdout: &bytes.Buffer{}, Stderr: &bytes.Buffer{}}
+	if err := c.Run(t.Context(), []string{"export", "-o", out, "-"}); err != nil {
+		t.Fatal(err)
+	}
+	if data, err := os.ReadFile(out); err != nil || string(data) != "pixels" {
+		t.Errorf("wrote %q, %v", data, err)
 	}
 }

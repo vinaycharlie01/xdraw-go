@@ -29,7 +29,6 @@ WHAT IT DOES
 - The size is that of the drawing with a padding of 10, times 1, 2 or 3.
 - A picture of more than 1,000,000,000 pixels is asked about first, and offered at 1x (`imageExportDialog.largePng`).
 - The drawing is in the file if chosen (task 5.2), in the same `tEXt` chunk as before, so that the old app opens it too.
-- The command `xdraw` can write PNG too.
 
 OLD SOURCE, at commit bab6b59
 - frontend/packages/xdraw/scene/export.ts
@@ -42,7 +41,7 @@ OLD TESTS, for more cases
 - frontend/packages/xdraw/tests/export.test.tsx
 
 WHERE IT GOES
-- `backend/internal/service/export.go` has the use case for SVG: add PNG beside it, with an outgoing port for drawing pixels. First see whether mygo can draw the canvas off the screen, as `backend/internal/adapter/primary/ui/ui_test.go` does for its pictures.
+- `backend/internal/service/export.go` has the use case for SVG: PNG is beside it, with an outgoing port for drawing pixels. That is there already, in `adapter/secondary/raster`, with `xdraw export -o x.png`. What is missing is the button in the app, the drawing in the file, and large pictures in stripes.
 - The chunk is a rule about bytes: `backend/internal/domain/drawing`.
 
 WHAT TO TEST

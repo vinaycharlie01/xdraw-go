@@ -27,6 +27,7 @@ import (
 	"github.com/vinaycharlie01/xdraw-go/internal/adapter/secondary/fonts"
 	fontfiles "github.com/vinaycharlie01/xdraw-go/internal/adapter/secondary/fonts/files"
 	"github.com/vinaycharlie01/xdraw-go/internal/adapter/secondary/postgres"
+	"github.com/vinaycharlie01/xdraw-go/internal/adapter/secondary/raster"
 	"github.com/vinaycharlie01/xdraw-go/internal/port"
 	"github.com/vinaycharlie01/xdraw-go/internal/service"
 )
@@ -112,7 +113,7 @@ func run() error {
 	handler, err := web.New(web.Config{
 		Storage:    service.NewStorage(blobs),
 		Workspaces: service.NewWorkspaces(blobs),
-		Exporter:   service.NewExporter(f, time.Now),
+		Exporter:   service.NewExporter(f, raster.New(f), time.Now),
 		Libraries:  libraries,
 		AI:         ai,
 		Relay:      socketio.New(service.NewRelay(), origins, log),

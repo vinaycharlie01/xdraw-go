@@ -8,7 +8,9 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"path/filepath"
 	"strconv"
+	"strings"
 
 	"github.com/vinaycharlie01/xdraw-go/internal/domain/drawing"
 	"github.com/vinaycharlie01/xdraw-go/internal/domain/export"
@@ -17,7 +19,8 @@ import (
 
 const usage = `Usage: xdraw export [flags] <file>
 
-Turns a drawing into an SVG image. Use - as the file to read standard input.
+Turns a drawing into an SVG image, or a PNG if the file to write ends in .png.
+Use - as the file to read standard input.
 
 Flags:
 `
@@ -103,7 +106,7 @@ func (c *CLI) export(ctx context.Context, in, out string, r port.ExportRequest) 
 	if err != nil {
 		return fmt.Errorf("read drawing: %w", err)
 	}
-	svg, err := c.Exporter.SVG(ctx, file, r)
+	image, err := c.image(ctx, file, out, r)
 	var incomplete *port.Incomplete
 	switch {
 	case errors.As(err, &incomplete):
@@ -116,14 +119,22 @@ func (c *CLI) export(ctx context.Context, in, out string, r port.ExportRequest) 
 		return err
 	}
 	if out == "-" {
-		_, err = io.WriteString(c.Stdout, svg)
+		_, err = c.Stdout.Write(image)
 	} else {
-		err = os.WriteFile(out, []byte(svg), 0o644) //nolint:gosec // an image people share
+		err = os.WriteFile(out, image, 0o644) //nolint:gosec // an image people share
 	}
 	if err != nil {
 		return fmt.Errorf("write image: %w", err)
 	}
 	return nil
+}
+
+func (c *CLI) image(ctx context.Context, file []byte, out string, r port.ExportRequest) ([]byte, error) {
+	if strings.EqualFold(filepath.Ext(out), ".png") {
+		return c.Exporter.PNG(ctx, file, r)
+	}
+	svg, err := c.Exporter.SVG(ctx, file, r)
+	return []byte(svg), err
 }
 
 func (c *CLI) read(name string) ([]byte, error) {

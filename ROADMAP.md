@@ -18,6 +18,8 @@ What the desktop app in Go has of the web app it replaces, and what is still mis
 
 S, M and L are the sizes of the work: small, medium, large. The names after it are where the feature is in the old source, under `frontend/packages` or `frontend/xdraw-app` of commit `bab6b59`.
 
+`cmd/xdraw-mcp-go`, which lets an AI draw, wasn't in the web app and isn't counted. It could still get tools to align and distribute, to check and compare drawings, to use shape libraries and charts, and to draw in the app while it is open.
+
 ## How a feature gets done
 
 Every pending feature has a full prompt: click its number, copy the block, and give it to an AI that works in this repository. [roadmap/README.md](roadmap/README.md) explains how, and also has one prompt that takes the next task by itself.

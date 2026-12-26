@@ -169,7 +169,7 @@ OLD TESTS, for more cases
 - frontend/packages/xdraw/tests/MermaidToXdraw.test.tsx
 
 WHERE IT GOES
-- A new package `backend/internal/domain/mermaid`: a parser per kind, then the layout, then elements.
+- `backend/internal/domain/mermaid` has a parser for flowcharts and sequence diagrams already, and `domain/diagram` their layout, for the MCP server. They don't look as in the old app yet. A parser per kind, then the layout, then elements.
 - The old app uses the npm package `@excalidraw/mermaid-to-excalidraw`, which uses Mermaid and its layout by dagre. Both need a counterpart in Go.
 
 WHAT TO TEST

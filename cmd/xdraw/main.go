@@ -13,6 +13,7 @@ import (
 	"github.com/vinaycharlie01/xdraw-go/internal/adapter/primary/cli"
 	"github.com/vinaycharlie01/xdraw-go/internal/adapter/secondary/fonts"
 	fontfiles "github.com/vinaycharlie01/xdraw-go/internal/adapter/secondary/fonts/files"
+	"github.com/vinaycharlie01/xdraw-go/internal/adapter/secondary/raster"
 	"github.com/vinaycharlie01/xdraw-go/internal/service"
 )
 
@@ -34,7 +35,7 @@ func run() error {
 		return err
 	}
 	c := cli.CLI{
-		Exporter: service.NewExporter(f, time.Now),
+		Exporter: service.NewExporter(f, raster.New(f), time.Now),
 		Stdin:    os.Stdin, Stdout: os.Stdout, Stderr: os.Stderr,
 	}
 	return c.Run(ctx, os.Args[1:])

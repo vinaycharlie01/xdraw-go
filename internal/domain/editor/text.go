@@ -18,10 +18,13 @@ const (
 	// an arrow's label takes this much of its width, or this many font sizes
 	arrowLabel, arrowLabelSizes = 0.7, 11
 
+	// StickySize is the width and height of a new sticky note.
+	StickySize = 250
+
 	// nearMiddle is how close to the middle of a shape a click labels it
 	nearMiddle = 30
 
-	stickySize, stickyLeast   = 250, 75
+	stickySize, stickyLeast   = StickySize, 75
 	stickyPadding             = 16
 	stickyInset               = 2*stickyPadding + 20 // with the date below
 	stickyMinFont, stickyStep = 16, 2
