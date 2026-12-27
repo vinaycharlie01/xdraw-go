@@ -21,9 +21,9 @@
 - 🎨 **Infinite canvas**: zoom and pan without running out of room.
 - ✍️ **Hand-drawn style**: shapes, arrows and text that look sketched, with a choice of fonts.
 - ⚒️ **Tools**: rectangle, diamond, ellipse, arrow, line, free-draw, text, sticky notes, frames, images and eraser.
-- 🌙 **Dark mode**: for the window, your drawings and what you export, or as your system has it.
+- 🌙 **Dark mode**: for the window and your drawings, always or as your system has it. The command line and an AI can export in dark colors too.
 - 🖱️ **Editing**: resize, turn, group, order, label, copy and paste, undo and redo.
-- 🖼️ **Files**: opens and saves `.xdraw` files, reads `.excalidraw` ones, and exports SVG. On the command line and through an AI also PNG.
+- 🖼️ **Files**: opens and saves `.xdraw` files, reads `.excalidraw` ones, and exports SVG and PNG.
 - 💾 **Autosave**: your drawing is there when you start it again.
 - 🪶 **Go alone**: one program, without a browser or web page inside.
 
@@ -50,7 +50,7 @@ cd xdraw
 task app
 ```
 
-Without Task: `cd backend && go run ./cmd/xdraw-app`.
+Without Task: `go run ./cmd/xdraw-app`.
 
 `task check` runs all tests and linters. It also needs [golangci-lint](https://golangci-lint.run/docs/welcome/install/). `task` lists the other commands.
 
@@ -108,11 +108,11 @@ For the server. All are optional without Docker.
 
 | Variable | For |
 | --- | --- |
-| `DATABASE_URL` | Keeps data in an existing PostgreSQL database, such as `postgres://user:password@localhost:5432/xdraw?sslmode=disable`. Otherwise it goes to files in `backend/data` |
+| `DATABASE_URL` | Keeps data in an existing PostgreSQL database, such as `postgres://user:password@localhost:5432/xdraw?sslmode=disable`. Otherwise it goes to files in `data` |
 | `ANTHROPIC_API_KEY` | Turns on the AI features. Your Anthropic account pays for them |
 | `POSTGRES_PASSWORD` | The password of the database that Docker Compose starts. Needed there, and only there |
 
-More about the server, such as approving shape libraries, is in [its README](backend/README.md).
+More about the server, such as approving shape libraries, is in [its README](docs/README.md).
 
 ## Architecture
 
@@ -139,7 +139,7 @@ The window only passes on input and paints. The editor decides what happens, whi
   <img alt="Requests go through web or socketio to a service, and from there to the AI, the fonts, a folder or PostgreSQL" src="docs/architecture/server.png">
 </picture>
 
-The diagrams were drawn with Xdraw, and so was [the one in the window](docs/app.xdraw) at the top. Open the `.xdraw` files in [docs/architecture](docs/architecture) to change them; `xdraw export -dark` makes the dark pictures. [The backend's README](backend/README.md#architecture) says which package may import which.
+The diagrams were drawn with Xdraw, and so was [the one in the window](docs/app.xdraw) at the top. Open the `.xdraw` files in [docs/architecture](docs/architecture) to change them; `xdraw export -dark` makes the dark pictures. [The backend's README](docs/README.md#architecture) says which package may import which.
 
 ## Releasing
 
