@@ -10,6 +10,7 @@
 
 <p align="center">
   <a href="LICENSE"><img alt="MIT license" src="https://img.shields.io/badge/license-MIT-blue.svg"></a>
+  <a href="https://gophers.slack.com/archives/C0D17KG5C0G"><img alt="The xdraw channel on Gophers Slack" src="https://img.shields.io/badge/Gophers%20Slack-xdraw-4A154B.svg"></a>
 </p>
 
 <p align="center">
@@ -153,6 +154,8 @@ git push origin v1.2.0
 [The workflow](.github/workflows/release.yml) builds the desktop app and the MCP server, makes the GitHub release, and updates both in the [Homebrew tap](https://github.com/vinaycharlie01/homebrew-tap). It needs the secret `HOMEBREW_TAP_GITHUB_TOKEN`, a token that can write to the tap. A tag such as `v1.2.0-rc.1` makes a prerelease and leaves the tap alone.
 
 ## Contributing
+
+Questions and ideas are welcome in [the xdraw channel](https://gophers.slack.com/archives/C0D17KG5C0G) on Gophers Slack. New there? [Get an invite](https://invite.slack.golangbridge.org/) first.
 
 Found a bug or missing something? [Open an issue](https://github.com/vinaycharlie01/xdraw/issues). To send a change, see [CONTRIBUTING.md](CONTRIBUTING.md).
 
