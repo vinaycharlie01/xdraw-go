@@ -13,7 +13,7 @@
 </p>
 
 <p align="center">
-  <img alt="The xdraw window with a diagram of its own architecture" src="docs/app.png" width="900">
+  <img alt="The xdraw window in dark mode, with a hand-drawn flowchart from an idea to a finished product, sticky notes and a remark in red" src="docs/app.png" width="1000">
 </p>
 
 ## Features
@@ -21,6 +21,7 @@
 - 🎨 **Infinite canvas**: zoom and pan without running out of room.
 - ✍️ **Hand-drawn style**: shapes, arrows and text that look sketched, with a choice of fonts.
 - ⚒️ **Tools**: rectangle, diamond, ellipse, arrow, line, free-draw, text, sticky notes, frames, images and eraser.
+- 🌙 **Dark mode**: for the window, your drawings and what you export, or as your system has it.
 - 🖱️ **Editing**: resize, turn, group, order, label, copy and paste, undo and redo.
 - 🖼️ **Files**: opens and saves `.xdraw` files, reads `.excalidraw` ones, and exports SVG. On the command line and through an AI also PNG.
 - 💾 **Autosave**: your drawing is there when you start it again.
@@ -117,19 +118,28 @@ More about the server, such as approving shape libraries, is in [its README](bac
 
 The rules of drawing are in the middle and know nothing of windows, files or networks. Everything else is an adapter around them, so the desktop app, the server and the command line share one core. Adapters may also use the domain directly, which the picture leaves out.
 
-![Ways in on the left and ways out on the right both depend on the ports of the core; services and ports depend on the domain](docs/architecture/overview.png)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/architecture/overview-dark.png">
+  <img alt="Ways in on the left and ways out on the right both depend on the ports of the core; services and ports depend on the domain" src="docs/architecture/overview.png">
+</picture>
 
 ### The desktop app
 
 The window only passes on input and paints. The editor decides what happens, which is why the same table of recorded cases tests it with and without a window.
 
-![Input goes from the window to the editor, which changes the elements; these are sketched and painted on the canvas. The drawing is saved to disk by itself](docs/architecture/edit.png)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/architecture/edit-dark.png">
+  <img alt="Input goes from the window to the editor, which changes the elements; these are sketched and painted on the canvas. The drawing is saved to disk by itself" src="docs/architecture/edit.png">
+</picture>
 
 ### Inside the server
 
-![Requests go through web or socketio to a service, and from there to the AI, the fonts, a folder or PostgreSQL](docs/architecture/server.png)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/architecture/server-dark.png">
+  <img alt="Requests go through web or socketio to a service, and from there to the AI, the fonts, a folder or PostgreSQL" src="docs/architecture/server.png">
+</picture>
 
-The diagrams were drawn with Xdraw. Open the `.xdraw` files in [docs/architecture](docs/architecture) to change them. [The backend's README](backend/README.md#architecture) says which package may import which.
+The diagrams were drawn with Xdraw, and so was [the one in the window](docs/app.xdraw) at the top. Open the `.xdraw` files in [docs/architecture](docs/architecture) to change them; `xdraw export -dark` makes the dark pictures. [The backend's README](backend/README.md#architecture) says which package may import which.
 
 ## Releasing
 
