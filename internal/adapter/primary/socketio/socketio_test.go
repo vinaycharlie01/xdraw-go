@@ -2,7 +2,6 @@ package socketio
 
 import (
 	"encoding/json"
-	"log/slog"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -49,7 +48,7 @@ func (b *browser) send(text string, binary ...string) {
 
 func serve(t *testing.T) string {
 	t.Helper()
-	s := httptest.NewServer(New(service.NewRelay(), []string{"http://friend.test"}, slog.New(slog.DiscardHandler)))
+	s := httptest.NewServer(New(service.NewRelay(), []string{"http://friend.test"}))
 	t.Cleanup(s.Close)
 	return s.URL + "/socket.io/?EIO=4&transport=websocket"
 }

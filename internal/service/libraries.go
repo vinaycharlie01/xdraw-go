@@ -5,6 +5,7 @@ import (
 	"crypto/rand"
 	"encoding/json"
 	"errors"
+	"log/slog"
 	"net/http"
 	"net/url"
 	"slices"
@@ -200,7 +201,7 @@ func (l *Libraries) Preview(ctx context.Context, id string) ([]byte, error) {
 
 // Approve shows a library to everyone.
 func (l *Libraries) Approve(ctx context.Context, id string) error {
-	return l.change(ctx, func(all []port.Library) ([]port.Library, error) {
+	err := l.change(ctx, func(all []port.Library) ([]port.Library, error) {
 		i, err := find(all, id)
 		if err != nil {
 			return nil, err
@@ -208,6 +209,10 @@ func (l *Libraries) Approve(ctx context.Context, id string) error {
 		all[i].Approved = true
 		return all, nil
 	})
+	if err == nil {
+		slog.Info("a library was approved", "id", id)
+	}
+	return err
 }
 
 // Remove takes a library back, approved or not.
@@ -222,6 +227,7 @@ func (l *Libraries) Remove(ctx context.Context, id string) error {
 	if err != nil {
 		return err
 	}
+	slog.Info("a library was removed", "id", id)
 	// nothing can be deleted from the storage, but it can be emptied
 	return errors.Join(l.blobs.Put(ctx, libraryFile(id), nil), l.blobs.Put(ctx, libraryPreview(id), nil))
 }

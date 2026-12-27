@@ -36,7 +36,6 @@ type Config struct {
 	Relay      http.Handler // for /socket.io/
 	App        fs.FS        // the built React app; nil for none
 	Origins    []string     // other origins whose pages may use the server
-	Log        *slog.Logger
 }
 
 type server struct{ Config }
@@ -85,7 +84,7 @@ func New(c Config) (http.Handler, error) {
 	if c.App != nil {
 		mux.Handle("/", app(c.App))
 	}
-	return s.allowOrigins(mux), nil
+	return logRequests(s.allowOrigins(mux)), nil
 }
 
 // scheme returns how the browser reaches the server, maybe through a proxy.
@@ -147,7 +146,7 @@ func (s *server) fail(w http.ResponseWriter, r *http.Request, err error) {
 	case r.Context().Err() != nil:
 		return // nobody is left to answer
 	default:
-		s.Log.Error("request failed", "method", r.Method, "error", err)
+		slog.Error("request failed", "method", r.Method, "route", r.Pattern, "error", withoutPath(err))
 	}
 	writeJSON(w, status, map[string]string{"error_class": class, "message": message})
 }
@@ -288,6 +287,9 @@ func (s *server) svg(w http.ResponseWriter, r *http.Request) {
 	if incomplete := (*port.Incomplete)(nil); err != nil && (!errors.As(err, &incomplete) || errors.Is(err, rough.ErrTooMuch)) {
 		s.fail(w, r, err)
 		return
+	}
+	if err != nil {
+		slog.Warn("an exported image is incomplete", "error", err)
 	}
 	h := w.Header()
 	h.Set("Content-Type", "image/svg+xml; charset=utf-8")

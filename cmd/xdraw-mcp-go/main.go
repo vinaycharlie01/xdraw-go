@@ -10,6 +10,7 @@ import (
 	"errors"
 	"flag"
 	"fmt"
+	"log/slog"
 	mathrand "math/rand/v2"
 	"os"
 	"os/signal"
@@ -24,6 +25,7 @@ import (
 	"github.com/vinaycharlie01/xdraw-go/internal/adapter/secondary/disk"
 	"github.com/vinaycharlie01/xdraw-go/internal/adapter/secondary/fonts"
 	fontfiles "github.com/vinaycharlie01/xdraw-go/internal/adapter/secondary/fonts/files"
+	"github.com/vinaycharlie01/xdraw-go/internal/adapter/secondary/logging"
 	"github.com/vinaycharlie01/xdraw-go/internal/adapter/secondary/raster"
 	"github.com/vinaycharlie01/xdraw-go/internal/domain/editor"
 	"github.com/vinaycharlie01/xdraw-go/internal/service"
@@ -31,6 +33,7 @@ import (
 
 func main() {
 	folder := flag.String("folder", "", "the `folder` with the drawings; nothing outside of it is read or written")
+	verbose := flag.Bool("v", false, "log each tool that is used")
 	flag.Usage = func() {
 		_, _ = fmt.Fprint(flag.CommandLine.Output(), "Usage: xdraw-mcp-go -folder <folder>\n\nAn MCP server that draws in .xdraw files, for apps such as Claude to start.\n\n")
 		flag.PrintDefaults()
@@ -40,8 +43,9 @@ func main() {
 		flag.Usage()
 		os.Exit(2)
 	}
+	logging.Setup(os.Stderr, *verbose) // standard output is for the messages
 	if err := run(*folder); err != nil {
-		fmt.Fprintln(os.Stderr, "xdraw-mcp-go:", err) // standard output is for the messages
+		slog.Error("the server stopped", "error", err)
 		os.Exit(1)
 	}
 }
@@ -69,6 +73,7 @@ func run(folder string) error {
 	}
 	drawings := service.NewDrawings(files, service.NewExporter(f, raster.New(f), time.Now), source, f)
 	server := mcpadapter.NewServer(drawings, mcpadapter.Options{Version: version(), Folder: folder})
+	slog.Info("started", "version", version(), "folder", folder)
 	if err := server.Run(ctx, &mcp.StdioTransport{}); err != nil && !errors.Is(err, context.Canceled) {
 		return err
 	}

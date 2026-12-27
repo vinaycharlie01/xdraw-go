@@ -3,6 +3,7 @@ package web
 import (
 	"errors"
 	"io"
+	"log/slog"
 	"net/http"
 	"net/url"
 	"slices"
@@ -63,7 +64,7 @@ func (s *server) showLibraries(w http.ResponseWriter, r *http.Request, all []por
 		"Libraries": views, "Single": single, "App": app.String(), "Target": q.Get("target"), "Dark": q.Get("theme") == "dark",
 	})
 	if err != nil {
-		s.Log.Debug("page not sent", "error", err)
+		slog.Debug("page not sent", "error", err)
 	}
 }
 
@@ -123,7 +124,7 @@ func (s *server) submitLibrary(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, r, err)
 		return
 	}
-	s.Log.Info("a library waits for approval", "id", l.ID, "name", l.Name)
+	slog.Info("a library waits for approval", "id", l.ID, "name", l.Name)
 	// absolute, since the app may be on another origin
 	page := &url.URL{Scheme: s.appAddress(r, r.Header.Get("Origin")).Scheme, Host: r.Host, Path: "/libraries/" + l.ID}
 	writeJSON(w, http.StatusOK, map[string]string{"url": page.String()})

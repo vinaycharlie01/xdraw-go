@@ -4,6 +4,7 @@ package main
 import (
 	"flag"
 	"fmt"
+	"log/slog"
 	"math/rand/v2"
 	"os"
 	"path/filepath"
@@ -18,6 +19,7 @@ import (
 	"github.com/vinaycharlie01/xdraw-go/internal/adapter/secondary/disk"
 	"github.com/vinaycharlie01/xdraw-go/internal/adapter/secondary/fonts"
 	fontfiles "github.com/vinaycharlie01/xdraw-go/internal/adapter/secondary/fonts/files"
+	"github.com/vinaycharlie01/xdraw-go/internal/adapter/secondary/logging"
 	"github.com/vinaycharlie01/xdraw-go/internal/adapter/secondary/raster"
 	"github.com/vinaycharlie01/xdraw-go/internal/domain/editor"
 	"github.com/vinaycharlie01/xdraw-go/internal/domain/locale"
@@ -28,9 +30,11 @@ const windowWidth, windowHeight = 1280, 800
 
 func main() {
 	folder := flag.String("data", "", "folder to keep the drawing in (default: xdraw in the user's configuration folder)")
+	verbose := flag.Bool("v", false, "log details")
 	flag.Parse()
+	logging.Setup(os.Stderr, *verbose)
 	if err := run(*folder); err != nil {
-		fmt.Fprintln(os.Stderr, "xdraw-app:", err)
+		slog.Error("the app stopped", "error", err)
 		os.Exit(1)
 	}
 }
@@ -47,6 +51,7 @@ func run(folder string) (err error) {
 	if err != nil {
 		return err
 	}
+	slog.Info("keeping the drawing", "folder", folder)
 	defer func() {
 		if closing := blobs.Close(); err == nil {
 			err = closing

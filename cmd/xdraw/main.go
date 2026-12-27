@@ -13,11 +13,13 @@ import (
 	"github.com/vinaycharlie01/xdraw-go/internal/adapter/primary/cli"
 	"github.com/vinaycharlie01/xdraw-go/internal/adapter/secondary/fonts"
 	fontfiles "github.com/vinaycharlie01/xdraw-go/internal/adapter/secondary/fonts/files"
+	"github.com/vinaycharlie01/xdraw-go/internal/adapter/secondary/logging"
 	"github.com/vinaycharlie01/xdraw-go/internal/adapter/secondary/raster"
 	"github.com/vinaycharlie01/xdraw-go/internal/service"
 )
 
 func main() {
+	logging.Setup(os.Stderr, false)
 	if err := run(); err != nil {
 		if errors.Is(err, cli.ErrUsage) {
 			os.Exit(2)

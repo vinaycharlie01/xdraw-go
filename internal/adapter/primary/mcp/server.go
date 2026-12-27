@@ -5,8 +5,10 @@ package mcp
 import (
 	"context"
 	"fmt"
+	"log/slog"
 	"path/filepath"
 	"strings"
+	"time"
 	"unicode"
 	"unicode/utf8"
 
@@ -56,10 +58,13 @@ var (
 func offer[In, Out any](s *mcp.Server, name, title, description string, a mcp.ToolAnnotations, do func(context.Context, In) (string, Out, error)) {
 	mcp.AddTool(s, &mcp.Tool{Name: name, Title: title, Description: description, Annotations: &a},
 		func(ctx context.Context, _ *mcp.CallToolRequest, in In) (*mcp.CallToolResult, Out, error) {
+			start := time.Now()
 			message, out, err := do(ctx, in)
 			if err != nil {
+				slog.Warn("tool failed", "tool", name, "error", err)
 				return nil, out, plainError(sentence(err.Error()))
 			}
+			slog.Debug("tool done", "tool", name, "took", time.Since(start))
 			return &mcp.CallToolResult{Content: []mcp.Content{&mcp.TextContent{Text: message}}}, out, nil
 		})
 }
