@@ -8,6 +8,7 @@ import (
 	"encoding/base64"
 	"errors"
 	"fmt"
+	"log/slog"
 	"net/http"
 	"path/filepath"
 	"strings"
@@ -152,10 +153,12 @@ func (a *App) Keep() {
 		return
 	}
 	a.unsaved = false
+	slog.Debug("the drawing is saved", "bytes", len(data))
 }
 
 func (a *App) fail(err error) {
 	if err != nil && !errors.Is(err, port.ErrCancelled) {
+		slog.Warn("something went wrong", "error", err) // the message goes away
 		a.message.Set(err.Error())
 	}
 }

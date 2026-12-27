@@ -39,13 +39,12 @@ const (
 type Handler struct {
 	relay   port.Relay
 	origins []string
-	log     *slog.Logger
 }
 
 // New returns a handler. Pages of other origins than its own may connect if
 // they are listed, such as "http://localhost:3001".
-func New(relay port.Relay, origins []string, log *slog.Logger) *Handler {
-	return &Handler{relay: relay, origins: origins, log: log}
+func New(relay port.Relay, origins []string) *Handler {
+	return &Handler{relay: relay, origins: origins}
 }
 
 func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
@@ -58,13 +57,14 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 	ws, err := websocket.Accept(w, r, &websocket.AcceptOptions{OriginPatterns: h.origins})
 	if err != nil {
-		h.log.Debug("connection refused", "error", err)
+		slog.Debug("connection refused", "error", err)
 		return
 	}
 	ws.SetReadLimit(maxMessage)
 	ctx, cancel := context.WithCancel(r.Context())
 	defer cancel()
 	c := &conn{id: rand.Text(), ws: ws, cancel: cancel, wake: make(chan struct{}, 1)}
+	slog.Debug("connected", "id", c.id)
 	written := make(chan struct{})
 	go func() {
 		defer close(written)
@@ -75,7 +75,7 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	cancel()
 	<-written
 	_ = ws.CloseNow()
-	h.log.Debug("connection ended", "error", err)
+	slog.Debug("connection ended", "id", c.id, "error", err)
 }
 
 var errClosed = errors.New("closed by the client")
@@ -249,6 +249,7 @@ func (c *conn) send(event string, args []any, volatile bool) {
 	}
 	text, binary, err := encodeEvent(event, args)
 	if err != nil {
+		slog.Error("an event can't be sent", "event", event, "error", err)
 		c.cancel() // a member that misses an event is better off reconnecting
 		return
 	}
@@ -269,6 +270,7 @@ func (c *conn) queue(text []byte, binary [][]byte) {
 	full := c.size > maxWaiting
 	c.mu.Unlock()
 	if full {
+		slog.Warn("a member is too far behind and is disconnected", "id", c.id)
 		c.cancel()
 		return
 	}

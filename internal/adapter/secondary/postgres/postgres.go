@@ -9,6 +9,7 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"log/slog"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -61,7 +62,10 @@ func migrate(ctx context.Context, pool *pgxpool.Pool) (err error) {
 	if err != nil {
 		return err
 	}
-	_, err = p.Up(ctx)
+	done, err := p.Up(ctx)
+	for _, m := range done {
+		slog.Info("database tables updated", "version", m.Source.Version, "took", m.Duration)
+	}
 	return err
 }
 

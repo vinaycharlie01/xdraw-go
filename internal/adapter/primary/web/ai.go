@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"log/slog"
 	"net/http"
 	"net/netip"
 	"strconv"
@@ -137,10 +138,10 @@ func (s *server) aiError(r *http.Request, err error) string {
 		return invalid.Error()
 	case r.Context().Err() != nil: // nobody is left to answer
 	case errors.Is(err, port.ErrBusy):
-		s.Log.Warn("the AI is busy", "error", err)
+		slog.Warn("the AI is busy", "error", err)
 		return "The AI is busy. Try again in a minute."
 	default:
-		s.Log.Error("the AI failed", "error", err)
+		slog.Error("the AI failed", "error", err)
 	}
 	return "The AI didn't answer. Try again later."
 }

@@ -26,6 +26,7 @@ import (
 	"github.com/vinaycharlie01/xdraw-go/internal/adapter/secondary/disk"
 	"github.com/vinaycharlie01/xdraw-go/internal/adapter/secondary/fonts"
 	fontfiles "github.com/vinaycharlie01/xdraw-go/internal/adapter/secondary/fonts/files"
+	"github.com/vinaycharlie01/xdraw-go/internal/adapter/secondary/logging"
 	"github.com/vinaycharlie01/xdraw-go/internal/adapter/secondary/postgres"
 	"github.com/vinaycharlie01/xdraw-go/internal/adapter/secondary/raster"
 	"github.com/vinaycharlie01/xdraw-go/internal/port"
@@ -45,8 +46,9 @@ const (
 )
 
 func main() {
+	logging.Setup(os.Stderr, false) // run has it say more if asked to
 	if err := run(); err != nil {
-		fmt.Fprintln(os.Stderr, "xdraw-server:", err)
+		slog.Error("the server stopped", "error", err)
 		os.Exit(1)
 	}
 }
@@ -59,7 +61,7 @@ func run() error {
 	aiLimit := flag.Int("ai-limit", 100, "`requests` a day that one address can make to the AI features")
 	approve := flag.String("approve-library", "", "show the submitted library with this `id` to everyone, and exit")
 	remove := flag.String("remove-library", "", "remove the library with this `id`, and exit")
-	verbose := flag.Bool("v", false, "log connections")
+	verbose := flag.Bool("v", false, "log each request and connection")
 	flag.Usage = func() {
 		_, _ = fmt.Fprintf(flag.CommandLine.Output(), "Usage: xdraw-server [options]\n\n"+
 			"Data is kept in a folder, or in PostgreSQL if %s is set to its\npostgres:// address. The AI features use Claude, and need %s.\n\n", databaseVariable, keyVariable)
@@ -67,11 +69,7 @@ func run() error {
 	}
 	flag.Parse()
 
-	level := slog.LevelInfo
-	if *verbose {
-		level = slog.LevelDebug
-	}
-	log := slog.New(slog.NewTextHandler(os.Stderr, &slog.HandlerOptions{Level: level}))
+	logging.Setup(os.Stderr, *verbose)
 
 	var app fs.FS
 	if *appFolder != "" {
@@ -88,11 +86,15 @@ func run() error {
 	}
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
-	blobs, err := openBlobs(ctx, *data, log)
+	blobs, err := openBlobs(ctx, *data)
 	if err != nil {
 		return err
 	}
-	defer func() { _ = blobs.Close() }()
+	defer func() {
+		if err := blobs.Close(); err != nil {
+			slog.Warn("the storage wasn't closed", "error", err)
+		}
+	}()
 	libraries := service.NewLibraries(blobs, time.Now)
 	switch {
 	case *approve != "":
@@ -108,7 +110,7 @@ func run() error {
 	if key := os.Getenv(keyVariable); key != "" {
 		ai = service.NewAI(claude.New(key), *aiLimit, time.Now)
 	} else {
-		log.Info("the AI features are off", "missing", keyVariable)
+		slog.Info("the AI features are off", "missing", keyVariable)
 	}
 	handler, err := web.New(web.Config{
 		Storage:    service.NewStorage(blobs),
@@ -116,10 +118,9 @@ func run() error {
 		Exporter:   service.NewExporter(f, raster.New(f), time.Now),
 		Libraries:  libraries,
 		AI:         ai,
-		Relay:      socketio.New(service.NewRelay(), origins, log),
+		Relay:      socketio.New(service.NewRelay(), origins),
 		App:        app,
 		Origins:    origins,
-		Log:        log,
 	})
 	if err != nil {
 		return err
@@ -141,19 +142,22 @@ func run() error {
 
 	failed := make(chan error, 1)
 	go func() { failed <- srv.ListenAndServe() }()
-	log.Info("listening", "address", *addr, "app", *appFolder)
+	slog.Info("listening", "address", *addr, "app", *appFolder)
 	select {
 	case err := <-failed:
 		return err
 	case <-ctx.Done():
 	}
 	stop()
+	slog.Info("stopping")
 	deadline, cancel := context.WithTimeout(context.Background(), shutdownTimeout)
 	defer cancel()
-	if err := srv.Shutdown(deadline); err != nil && !errors.Is(err, context.DeadlineExceeded) {
-		return err
+	err = srv.Shutdown(deadline)
+	if errors.Is(err, context.DeadlineExceeded) {
+		slog.Warn("some requests were cut off")
+		return nil
 	}
-	return nil
+	return err
 }
 
 type blobStore interface {
@@ -162,11 +166,11 @@ type blobStore interface {
 }
 
 // openBlobs uses the database if there is one, and the folder otherwise.
-func openBlobs(ctx context.Context, folder string, log *slog.Logger) (blobStore, error) {
+func openBlobs(ctx context.Context, folder string) (blobStore, error) {
 	if url := os.Getenv(databaseVariable); url != "" {
-		log.Info("keeping data in PostgreSQL")
+		slog.Info("keeping data in PostgreSQL")
 		return postgres.Open(ctx, url)
 	}
-	log.Info("keeping data in files", "folder", folder)
+	slog.Info("keeping data in files", "folder", folder)
 	return disk.Open(folder)
 }

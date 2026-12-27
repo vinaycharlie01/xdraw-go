@@ -97,8 +97,14 @@ Hexagonal; dependencies point inwards only. [Pictures of it](../README.md#archit
 | `internal/port` | Incoming and outgoing interfaces | domain |
 | `internal/service` | Use cases | domain, port |
 | `internal/adapter/primary/*` | Ways in: command line (`cli`), HTTP (`web`), collaboration (`socketio`), the window (`ui`) | port, domain |
-| `internal/adapter/secondary/*` | Ways out: fonts (`fonts`), files (`disk`), database (`postgres`), AI (`claude`), file dialogs (`dialogs`) | port, domain |
+| `internal/adapter/secondary/*` | Ways out: fonts (`fonts`), files (`disk`), database (`postgres`), AI (`claude`), file dialogs (`dialogs`), the log (`logging`) | port, domain |
 | `cmd/*` | Composition roots | everything |
+
+### Logging
+
+`main` calls `logging.Setup` once. All other code calls `slog` itself, such as `slog.Warn("tool failed", "tool", name, "error", err)`: no logger in a struct or parameter. `internal/domain` doesn't log, as it is pure; it returns errors.
+
+The log goes to standard error. `-v` adds debug messages, such as each request to the server. Never log what gives access to a drawing: ids of workspaces, rooms and shared drawings, addresses with these, or keys. Tests read the log with `logtest.Capture`.
 
 ## Export from the command line
 

@@ -2,7 +2,6 @@ package web
 
 import (
 	"context"
-	"log/slog"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -88,7 +87,6 @@ func newClientWithAI(t *testing.T, ai port.AI) (client, *fakeExporter, port.Libr
 			"fonts/f.woff2":  {Data: []byte("font")},
 		},
 		Origins: []string{"http://friend.test"},
-		Log:     slog.New(slog.DiscardHandler),
 	})
 	if err != nil {
 		t.Fatal(err)
