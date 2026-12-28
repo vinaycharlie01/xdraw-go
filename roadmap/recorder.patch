@@ -21,7 +21,7 @@ index 25fd215..89a83eb 100644
  		return err
  	}
 diff --git a/backend/tools/uiparity/play.go b/backend/tools/uiparity/play.go
-index b59389a..f9a72d4 100644
+index b59389a..7dfba93 100644
 --- a/backend/tools/uiparity/play.go
 +++ b/backend/tools/uiparity/play.go
 @@ -1,6 +1,7 @@
@@ -196,7 +196,7 @@ index b59389a..f9a72d4 100644
  	for i, e := range saved.Elements {
  		if id, _ := e["id"].(string); state.SelectedElementIds[id] {
  			o.Selected = append(o.Selected, i)
-@@ -247,7 +310,104 @@ func readOutcome(document string) (outcome, error) {
+@@ -247,7 +310,109 @@ func readOutcome(document string) (outcome, error) {
  		for _, field := range arbitrary {
  			delete(e, field)
  		}
@@ -281,7 +281,12 @@ index b59389a..f9a72d4 100644
 +}
 +
 +// labels are of the buttons of the panel that have no data-testid.
-+var labels = map[string]string{"break-polygon": "Break polygon"}
++var labels = map[string]string{
++	"break-polygon": "Break polygon",
++	"align-left":    "Align left", "align-center-x": "Center horizontally", "align-right": "Align right",
++	"align-top": "Align top", "align-center-y": "Center vertically", "align-bottom": "Align bottom",
++	"distribute-x": "Distribute horizontally", "distribute-y": "Distribute vertically",
++}
 +
 +// chooseHead opens the picker of an end, picks an arrowhead and closes it.
 +func chooseHead(end, head string) (action, error) {

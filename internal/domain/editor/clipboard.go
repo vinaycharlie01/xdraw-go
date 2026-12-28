@@ -79,6 +79,7 @@ func (e *Editor) Paste(what string, at geom.Point) {
 		}
 		maps.Copy(e.document.files, read.Files)
 		center := element.NewMap(read.Elements).CommonBounds(read.Elements).Center()
+		e.now.entered = ""
 		e.insertCopies(read.Elements, geom.Vector{p[0] - center[0], p[1] - center[1]})
 		e.capture()
 		return

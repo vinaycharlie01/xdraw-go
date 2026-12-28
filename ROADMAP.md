@@ -2,19 +2,19 @@
 
 What the desktop app in Go has of the web app it replaces, and what is still missing. The goal is the same features, look and behavior. The list was made from the source of the web app: its actions, tools, shortcuts, menus and dialogs.
 
-**73 features are pending.** They are done one by one, from top to bottom.
+**68 features are pending.** They are done one by one, from top to bottom.
 
 | Phase | Done | Pending |
 | --- | --- | --- |
 | [1. Arrows and lines](#1-arrows-and-lines) | 11 | 0 |
-| [2. Selecting and arranging](#2-selecting-and-arranging) | 1 | 14 |
+| [2. Selecting and arranging](#2-selecting-and-arranging) | 6 | 9 |
 | [3. Shapes, text and style](#3-shapes-text-and-style) | 1 | 19 |
 | [4. Look of the app](#4-look-of-the-app) | 1 | 17 |
 | [5. Files and clipboard](#5-files-and-clipboard) | 2 | 9 |
 | [6. Library, charts and diagrams](#6-library-charts-and-diagrams) | 0 | 4 |
 | [7. Working together](#7-working-together) | 0 | 6 |
 | [8. AI and the web](#8-ai-and-the-web) | 0 | 4 |
-| **Total** | **16** | **73** |
+| **Total** | **21** | **68** |
 
 S, M and L are the sizes of the work: small, medium, large. The names after it are where the feature is in the old source, under `frontend/packages` or `frontend/xdraw-app` of commit `bab6b59`.
 
@@ -51,13 +51,13 @@ First, as most drawings use them.
 
 ## 2. Selecting and arranging
 
-- [ ] [**2.1**](roadmap/2-selecting-and-arranging.md#21-select-inside-of-a-group) Select inside of a group: double click to enter, Ctrl+click, Ctrl+drag · M · `App.tsx`, `element/groups.ts`
-- [ ] [**2.2**](roadmap/2-selecting-and-arranging.md#22-click-through-elements) Alt+click goes through elements that lie on each other · S · `App.tsx`
-- [ ] [**2.3**](roadmap/2-selecting-and-arranging.md#23-align) Align left, right, top, bottom and to the middles (Ctrl+Shift+arrows) · S · `element/align.ts`
-- [ ] [**2.4**](roadmap/2-selecting-and-arranging.md#24-distribute) Distribute evenly, both ways · S · `element/distribute.ts`
+- [x] **2.1** Select inside of a group: double click to enter, Ctrl+click, Ctrl+drag · M · `App.tsx`, `element/groups.ts`
+- [x] **2.2** Alt+click goes through elements that lie on each other · S · `App.tsx`
+- [x] **2.3** Align left, right, top, bottom and to the middles (Ctrl+Shift+arrows) · S · `element/align.ts`
+- [x] **2.4** Distribute evenly, both ways · S · `element/distribute.ts`
 - [ ] [**2.5**](roadmap/2-selecting-and-arranging.md#25-flip) Flip, both ways (Shift+H, Shift+V) · M · `actionFlip.ts`
 - [ ] [**2.6**](roadmap/2-selecting-and-arranging.md#26-lock-elements) Lock elements, and unlock one or all (Ctrl+Shift+L) · M · `actionElementLock.ts`
-- [ ] [**2.7**](roadmap/2-selecting-and-arranging.md#27-copy-and-paste-styles) Copy and paste styles (Ctrl+Alt+C, Ctrl+Alt+V) · S · `actionStyles.ts`
+- [x] **2.7** Copy and paste styles (Ctrl+Alt+C, Ctrl+Alt+V) · S · `actionStyles.ts`
 - [x] **2.8** Guides that snap to other elements and gaps (Alt+S) · L · `snapping.ts`
 - [ ] [**2.9**](roadmap/2-selecting-and-arranging.md#29-grid) Grid: show it and snap to it (Ctrl+') · M · `gridMode`
 - [ ] [**2.10**](roadmap/2-selecting-and-arranging.md#210-lasso-selection) Lasso selection · M · `lasso`
@@ -154,7 +154,7 @@ The server part of AI exists.
 
 ## Done
 
-1194 of 1215 recorded cases give the same result as in the old app. They cover the features below and those ticked above, not the pending ones. The other 21 are under [Different on purpose](#different-on-purpose).
+1446 of 1469 recorded cases give the same result as in the old app. They cover the features below and those ticked above, not the pending ones. The other 23 are under [Different on purpose](#different-on-purpose).
 
 **Tools**
 
@@ -169,6 +169,10 @@ The server part of AI exists.
 - [x] Select by click, Shift+click and box; select all
 - [x] Move, resize, turn, duplicate, delete, nudge with the arrow keys
 - [x] Group and ungroup; four ways to reorder
+- [x] Reach what is in a group: a double click enters it, Ctrl+click and Ctrl+drag select the elements themselves, Escape leaves it again; all of it works inside of nested groups
+- [x] Go through what lies on each other with Alt+click
+- [x] Align with Ctrl+Shift+arrow and distribute with Alt+H and Alt+V, or with the buttons in the panel; a group moves as one
+- [x] Copy and paste styles, with Ctrl+Alt+C and Ctrl+Alt+V
 - [x] Labels in shapes and on arrows, with wrapping; sticky notes that fit their text
 - [x] Drag the points of a line or arrow, and bend it; edit them one by one, with Ctrl+Enter, a double click on a line or a button in the panel
 - [x] Close lines into polygons by choosing a background, and break them open again in the panel
@@ -212,6 +216,8 @@ The server part of AI exists.
   - Alt+Shift+click always locks the angle from the last point. In the old app it is the one before that until the pointer moves again.
 - A new arrow is selected even if Ctrl is held at the click that ends it. The old app leaves it unselected.
 - A line whose ends join when it gets a background is saved with its new size. The old app saves the one from before.
+- Aligning or distributing a frame takes along what is in it. The old app moves only the frame.
+- The label of a shape in a group is selected with its shape. After typing it, the old app also counts it as an element of its own.
 - Every turn of the wheel zooms. The old app loses one right after it zoomed.
 - While resizing and drawing, the guides show at once. In the old app they show one movement of the pointer late.
 - The old app says "Double-click to toggle the arrowhead" over the end of an arrow, but a double click there writes its label. The port does the same, without saying otherwise.

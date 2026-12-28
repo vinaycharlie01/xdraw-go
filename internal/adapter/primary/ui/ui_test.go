@@ -178,6 +178,8 @@ func (w *window) label(t *testing.T, name string) string {
 // panel are the labels of the buttons of the panel, by their names in the cases.
 var panel = map[string]string{
 	"sharp-arrow": "Sharp arrow", "round-arrow": "Curved arrow", "elbow-arrow": "Elbow arrow", "strokeWidth-bold": "Extra bold", "fontSize-large": "Large",
+	"align-left": "Align left", "align-center-x": "Center horizontally", "align-right": "Align right", "distribute-x": "Distribute horizontally",
+	"align-top": "Align top", "align-center-y": "Center vertically", "align-bottom": "Align bottom", "distribute-y": "Distribute vertically",
 	"break-polygon": "Break polygon", "color-top-pick-#ffc9c9": "Background #ffc9c9", "color-top-pick-#b2f2bb": "Background #b2f2bb", "color-top-pick-transparent": "Background transparent",
 }
 
@@ -203,6 +205,19 @@ func (w *window) chooseHead(t *testing.T, end string, head element.Arrowhead) {
 	}
 	click(w.app.Texts.Text("labels.arrowhead_" + allHeads[i].label))
 	click(end)
+}
+
+// click clicks what has a label. The end of the panel has to be scrolled to.
+func (w *window) click(t *testing.T, label string) {
+	t.Helper()
+	if w.Click(label) == nil {
+		return
+	}
+	w.app.scrolled.ScrollTo(0, w.app.scrolled.MaxY())
+	w.Frame()
+	if err := w.Click(label); err != nil {
+		t.Fatal(err)
+	}
 }
 
 // play does a step with the mouse or keyboard.
@@ -261,9 +276,7 @@ func (w *window) play(t *testing.T, step string) {
 		if !ok {
 			t.Fatalf("no button %q", s.What)
 		}
-		if err := w.Click(name); err != nil {
-			t.Fatal(err)
-		}
+		w.click(t, name)
 	case "key":
 		key, ok := keys[s.What]
 		if !ok {
@@ -639,6 +652,8 @@ func TestActions(t *testing.T) {
 			return fmt.Sprint(len(all), all[len(all)-1].X, all[len(all)-1].Y), "2 800 540"
 		}},
 		{"cut and paste", drawn, nil, nil, []string{"ctrl x", "move 900,600", "ctrl v"}, func(w *window) (any, any) { return len(w.app.editor.Elements()), 1 }},
+		{"copy styles", drawn, nil, nil, []string{"ctrl+alt c"}, func(w *window) (any, any) { return w.app.message.Peek(), "Copied styles." }},
+		{"copy styles and deselect", drawn, nil, nil, []string{"ctrl+alt c", "key Escape"}, func(w *window) (any, any) { return len(w.app.editor.Selection()), 0 }},
 		{"snap to objects", nil, nil, []string{"Menu", "Snap to objects"}, nil, func(w *window) (any, any) { return w.app.editor.Snapping(), true }},
 		{"snap to objects and back", nil, nil, []string{"Menu", "Snap to objects", "Snap to objects"}, nil, func(w *window) (any, any) { return w.app.editor.Snapping(), false }},
 		{"arrow binding", nil, nil, []string{"Menu", "Arrow binding"}, nil, func(w *window) (any, any) { return w.app.editor.Binding(), false }},
@@ -665,9 +680,7 @@ func TestActions(t *testing.T) {
 				w.play(t, step)
 			}
 			for _, label := range tt.click {
-				if err := w.Click(label); err != nil {
-					t.Fatal(err)
-				}
+				w.click(t, label)
 				w.Frame()
 			}
 			for _, step := range tt.then {

@@ -84,6 +84,8 @@ var Different = map[string]string{
 	"label along then sharp resize":               "the same as for the label of any other arrow",
 	"unbinding click by click with ctrl":          "the React app doesn't select a new arrow when Ctrl is held at the click that ends it; the port does, as it does without",
 	"label click in points":                       "the React app is left with knobs on an arrow that isn't selected, and saves nothing; the port goes on editing the points",
+	"inside types then click":                     "the React app also counts the label of a shape in a group as selected; in the port a label is selected with its shape",
+	"align frame takes along":                     "the React app moves only the frame and leaves behind what is in it; the port takes that along, as dragging does",
 	"points alt and shift click":                  "the React app locks the angle of a new point from the last point but one until the pointer moves again; the port always does from the last",
 }
 
@@ -99,6 +101,9 @@ var seeded = map[string]float64{
 	"snap label of an arrow":               2,
 	"snap an arrow":                        1.1,
 	"snap an arrow unties":                 1,
+	"align attached arrow too":             1.1,
+	"align arrow and shape":                1.1,
+	"align line":                           1.1,
 	// not by chance: the end of the arrow moves by 0.002, and the React app saves
 	// its label where that was before
 	"tip arrow with a label":  2e-3,

@@ -3,6 +3,7 @@ package ui
 import (
 	"fmt"
 	"math"
+	"time"
 
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
@@ -133,7 +134,25 @@ func (a *App) extraTools() {
 	})
 }
 
-// toast shows what went wrong, until it is clicked.
+// noticeFor is how long a message stays that nothing is wrong with.
+const noticeFor = 5 * time.Second
+
+// notify shows for a while that something was done.
+func (a *App) notify(message string) {
+	a.notice = message
+	a.noticed++
+	n := a.noticed
+	a.message.Set(message)
+	if a.Later != nil {
+		a.Later(noticeFor, func() {
+			if a.noticed == n && a.message.Peek() == message {
+				a.message.Set("")
+			}
+		})
+	}
+}
+
+// toast shows a message, until it is clicked.
 func (a *App) toast() {
 	ui.DynamicOn(a.message.Get, func(message string) {
 		if message == "" {

@@ -581,14 +581,12 @@ func (e *Editor) together(el *element.Element) map[string]bool {
 		out[*el.ContainerID] = true
 	}
 	for _, other := range e.now.elements {
-		if other.ContainerID != nil && *other.ContainerID == el.ID || sameGroup(el, other) {
+		if other.ContainerID != nil && *other.ContainerID == el.ID || e.sameGroup(el, other) {
 			out[other.ID] = true
 		}
 	}
 	return out
 }
 
-// sameGroup tells whether the outermost group of two elements is the same.
-func sameGroup(a, b *element.Element) bool {
-	return len(a.GroupIDs) > 0 && len(b.GroupIDs) > 0 && a.GroupIDs[len(a.GroupIDs)-1] == b.GroupIDs[len(b.GroupIDs)-1]
-}
+// sameGroup tells whether a click on an element selects another one with it.
+func (e *Editor) sameGroup(el, other *element.Element) bool { return in(other, e.groupOf(el)) }

@@ -239,6 +239,12 @@ func (a *App) hint() string {
 
 func (a *App) selectionHint(key, named func(string) string, ctrl, alt string) string {
 	selected := a.editor.Selection()
+	if a.editor.Cycles() {
+		return a.Texts.Text("hints.cycleSelection", "shortcut", key(named(alt)))
+	}
+	if len(selected) == 0 && a.editor.Box() != nil {
+		return a.Texts.Text("hints.deepBoxSelect", "shortcut", key(named(ctrl)))
+	}
 	if len(selected) == 0 {
 		return a.Texts.Text("hints.canvasPanning", "shortcut_1", key(named("mmb")), "shortcut_2", key(named("spacebar")))
 	}

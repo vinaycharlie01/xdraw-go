@@ -66,6 +66,7 @@ type Editor struct {
 	midpoints bool // and snap to the middles of its sides
 	guiding   guiding
 	document  document
+	look      look // that was copied, for other elements
 	revision  int
 	stepping  bool   // several changes are one step
 	highest   string // the largest index given so far
@@ -77,6 +78,7 @@ type content struct {
 	elements []*element.Element // bottom to top
 	selected map[string]bool
 	edited   string // the line whose points are edited, or ""
+	entered  string // the group whose elements are selected one by one, or ""
 }
 
 // gesture is what a pressed pointer does. The first call is for the press.
@@ -273,6 +275,10 @@ func setOf(elements ...*element.Element) map[string]bool {
 }
 
 func (e *Editor) selectOnly(ids map[string]bool) {
+	if len(ids) == 0 && e.now.entered != "" {
+		e.now.entered = ""
+		e.revision++
+	}
 	if len(ids) == len(e.now.selected) {
 		same := true
 		for id := range ids {
@@ -384,6 +390,10 @@ func (e *Editor) Press(key string, m Modifiers) bool {
 	if e.writing != nil {
 		return false
 	}
+	if m.Alt && (key == "h" || key == "v") && len(e.units()) > 2 {
+		e.Distribute(map[string]Axis{"h": Across, "v": Down}[key])
+		return true
+	}
 	was := e.tools.Active.Type
 	next, ok := e.tools.Press(tool.Key{Name: key, Shift: m.Shift, Other: m.Alt})
 	if ok && was == tool.Arrow && next.Active.Type == tool.Arrow && next.Active.Locked == e.tools.Active.Locked {
@@ -391,13 +401,29 @@ func (e *Editor) Press(key string, m Modifiers) bool {
 	}
 	e.use(next)
 	if key == "Escape" {
-		e.selectOnly(nil)
+		if e.now.entered != "" {
+			e.leave()
+		} else {
+			e.selectOnly(nil)
+		}
 		e.capture()
 	}
 	return ok || key == "Escape"
 }
 
 func (e *Editor) pressCtrl(key string, m Modifiers) bool {
+	if m.Alt && (key == "c" || key == "v") {
+		if key == "c" {
+			e.CopyStyles()
+		} else {
+			e.PasteStyles()
+		}
+		return true
+	}
+	if edge, ok := edges[key]; ok && m.Shift && len(e.units()) > 1 {
+		e.Align(edge.axis, edge.to)
+		return true
+	}
 	switch key {
 	case "Enter":
 		if !e.CanEditPoints() {
@@ -513,8 +539,12 @@ func (e *Editor) deleteSelected() {
 			freed[el.ID] = true
 		}
 	}
+	group := e.now.entered
 	e.remove(ids)
 	e.selectOnly(freed)
+	if group != "" && len(freed) == 0 {
+		e.afterDeleting(group)
+	}
 	e.capture()
 }
 
@@ -528,6 +558,7 @@ func (e *Editor) selectAll() {
 			ids[el.ID] = true
 		}
 	}
+	e.now.entered = ""
 	e.selectOnly(ids)
 	e.capture()
 }

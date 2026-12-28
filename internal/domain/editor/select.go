@@ -1,28 +1,13 @@
 package editor
 
 import (
+	"maps"
 	"math"
 	"slices"
 
 	"github.com/vinaycharlie01/xdraw-go/internal/domain/element"
 	"github.com/vinaycharlie01/xdraw-go/internal/domain/geom"
 )
-
-// grouped adds the other elements of the groups to a selection.
-func (e *Editor) grouped(ids map[string]bool) map[string]bool {
-	out := without(ids, nil)
-	for _, el := range e.now.elements {
-		if !ids[el.ID] || len(el.GroupIDs) == 0 {
-			continue
-		}
-		for _, other := range e.now.elements {
-			if sameGroup(el, other) && other.ContainerID == nil {
-				out[other.ID] = true
-			}
-		}
-	}
-	return out
-}
 
 func (e *Editor) selecting(at, p geom.Point, m Modifiers) gesture {
 	if g, ok := e.editing(at, p, m); ok {
@@ -32,9 +17,20 @@ func (e *Editor) selecting(at, p geom.Point, m Modifiers) gesture {
 		return g
 	}
 	hit, onSelected, added := e.top(p), e.inSelection(p), false
+	var next *element.Element // what an Alt+click selects
+	if m.Alt && !m.Ctrl && !m.Shift {
+		next = e.beneath(p)
+	}
+	if hit != nil && next == nil && e.now.entered != "" && !in(hit, e.now.entered) && !e.now.selected[hit.ID] && !m.Ctrl {
+		e.selectOnly(nil)
+	}
 	switch {
+	case next != nil:
 	case hit == nil && !onSelected:
 		return e.boxing(p, m)
+	case hit != nil && m.Ctrl:
+		added = !e.now.selected[hit.ID]
+		e.single(hit)
 	case hit != nil && !e.now.selected[hit.ID] && (m.Shift || !onSelected):
 		ids := map[string]bool{}
 		if m.Shift {
@@ -43,6 +39,10 @@ func (e *Editor) selecting(at, p geom.Point, m Modifiers) gesture {
 		ids[hit.ID] = true
 		e.selectOnly(e.grouped(ids))
 		added = true
+	}
+
+	if m.Ctrl {
+		return e.boxingOver(at, p, hit, added)
 	}
 
 	pressed, before, dragged := e.source.Now(), e.now.elements, false
@@ -99,6 +99,8 @@ func (e *Editor) selecting(at, p geom.Point, m Modifiers) gesture {
 			return
 		}
 		switch {
+		case next != nil:
+			e.selectOnly(e.grouped(setOf(next)))
 		case hit == nil:
 			e.selectOnly(nil)
 		case m.Shift && !added:
@@ -121,15 +123,8 @@ func (e *Editor) boxing(from geom.Point, m Modifiers) gesture {
 	return gesture{
 		move: func(at geom.Point, _ Modifiers) {
 			p := e.view.Scene(at)
-			box := element.Bounds{min(from[0], p[0]), min(from[1], p[1]), max(from[0], p[0]), max(from[1], p[1])}
-			e.box = &box
-			all, ids := e.byID(), without(kept, nil)
-			for _, el := range e.now.elements {
-				if b := all.Bounds(el); !el.Locked && el.ContainerID == nil &&
-					box[0] <= b[0] && box[1] <= b[1] && b[2] <= box[2] && b[3] <= box[3] {
-					ids[el.ID] = true
-				}
-			}
+			ids := without(kept, nil)
+			maps.Copy(ids, e.boxed(from, p))
 			e.selectOnly(e.grouped(ids))
 		},
 		up: func(geom.Point, Modifiers) {
@@ -137,6 +132,27 @@ func (e *Editor) boxing(from geom.Point, m Modifiers) gesture {
 			e.capture()
 		},
 	}
+}
+
+// boxed draws the selection box, and returns what is in it.
+func (e *Editor) boxed(from, to geom.Point) map[string]bool {
+	box := element.Bounds{min(from[0], to[0]), min(from[1], to[1]), max(from[0], to[0]), max(from[1], to[1])}
+	e.box = &box
+	all, ids := e.byID(), map[string]bool{}
+	for _, el := range e.now.elements {
+		if b := all.Bounds(el); !el.Locked && el.ContainerID == nil &&
+			box[0] <= b[0] && box[1] <= b[1] && b[2] <= box[2] && b[3] <= box[3] {
+			ids[el.ID] = true
+		}
+	}
+	for _, el := range e.now.elements { // a group is in the box as a whole, or not at all
+		if n := len(el.GroupIDs); n > 0 && !ids[el.ID] && !el.Locked && el.ContainerID == nil {
+			for _, other := range members(e.now.elements, el.GroupIDs[n-1]) {
+				delete(ids, other.ID)
+			}
+		}
+	}
+	return ids
 }
 
 // moved are the elements that move with the selected ones: labels, and what is
@@ -252,10 +268,12 @@ func (e *Editor) moveToFrame(at geom.Point) {
 	ids := e.moved(e.now.elements)
 	var entering []*element.Element
 	for _, el := range e.now.elements {
-		same := el.FrameID == nil && id == nil || el.FrameID != nil && id != nil && *el.FrameID == *id
-		if ids[el.ID] && !same {
+		if ids[el.ID] && !sameFrame(el.FrameID, id) {
 			entering = append(entering, el)
 		}
+	}
+	if e.now.entered != "" && len(entering) > 0 {
+		e.leaveGroups(setOf(entering...))
 	}
 	for _, el := range entering {
 		e.changeOne(el.ID, func(el *element.Element) { el.FrameID = id })

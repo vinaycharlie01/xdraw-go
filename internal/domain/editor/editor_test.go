@@ -45,6 +45,14 @@ var buttons = map[string]func(e *editor.Editor){
 	"color-top-pick-#ffc9c9":     fill("#ffc9c9"),
 	"color-top-pick-#b2f2bb":     fill("#b2f2bb"),
 	"color-top-pick-transparent": fill("transparent"),
+	"align-left":                 align(editor.Across, editor.Start),
+	"align-center-x":             align(editor.Across, editor.Middle),
+	"align-right":                align(editor.Across, editor.End),
+	"align-top":                  align(editor.Down, editor.Start),
+	"align-center-y":             align(editor.Down, editor.Middle),
+	"align-bottom":               align(editor.Down, editor.End),
+	"distribute-x":               func(e *editor.Editor) { e.Distribute(editor.Across) },
+	"distribute-y":               func(e *editor.Editor) { e.Distribute(editor.Down) },
 	"fontSize-large": func(e *editor.Editor) {
 		next := e.Style()
 		next.FontSize = 28
@@ -55,6 +63,10 @@ var buttons = map[string]func(e *editor.Editor){
 		next.Width = 4
 		e.Restyle(next)
 	},
+}
+
+func align(axis editor.Axis, to editor.Edge) func(*editor.Editor) {
+	return func(e *editor.Editor) { e.Align(axis, to) }
 }
 
 func fill(background string) func(*editor.Editor) {

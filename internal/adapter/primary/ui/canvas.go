@@ -210,17 +210,8 @@ func (a *App) selection(p *ui.Painter) {
 	}
 	alone := len(selected) == 1
 	if !alone || !selected[0].IsLinear() || len(selected[0].Points) > 2 && !selected[0].Elbowed {
-		groups := map[string][]*element.Element{}
-		var names []string
-		for _, el := range selected {
-			if n := len(el.GroupIDs); n > 0 {
-				name := el.GroupIDs[n-1]
-				if groups[name] == nil {
-					names = append(names, name)
-				}
-				groups[name] = append(groups[name], el)
-				continue
-			}
+		groups, rest := e.Outlines()
+		for _, el := range rest {
 			gap := float64(borderGap)
 			if el.Type == element.Image {
 				gap = 0
@@ -231,8 +222,12 @@ func (a *App) selection(p *ui.Painter) {
 				around(m.Box(el), gap, el.Angle, selectionColor)
 			}
 		}
-		for _, name := range names {
-			around(m.CommonBounds(groups[name]), borderGap, 0, groupColor, 8, 4)
+		for _, g := range groups {
+			c := groupColor
+			if g.Locked {
+				c = lockedColor
+			}
+			around(g.Box, borderGap, 0, c, 8, 4)
 		}
 	}
 	if !alone {

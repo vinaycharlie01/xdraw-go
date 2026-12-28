@@ -37,8 +37,8 @@ var (
 
 // sections are the parts of the panel.
 type sections struct {
-	stroke, background, fill, width, dash, rough, edges, arrows, text, align, opacity, selected, many, grouped, polygon bool
-	line                                                                                                                string // names the button that edits the points of a line, or ""
+	stroke, background, fill, width, dash, rough, edges, arrows, text, align, opacity, selected, arrange, distribute, group, ungroup, polygon bool
+	line                                                                                                                                      string // names the button that edits the points of a line, or ""
 }
 
 // look is what the panel shows. The opacity isn't in it, as the panel would be
@@ -81,8 +81,9 @@ func sectionsOf(e *editor.Editor) sections {
 		arrows:     any("arrow"),
 		text:       any("text", "stickynote") || labels,
 		opacity:    !any("frame") || len(types) > 1,
-		selected:   len(selected) > 0, many: len(selected) > 1,
-		grouped: slices.ContainsFunc(selected, func(el *element.Element) bool { return len(el.GroupIDs) > 0 }),
+		selected:   len(selected) > 0,
+		arrange:    e.CanAlign(), distribute: e.CanDistribute(),
+		group: e.CanGroup(), ungroup: e.CanUngroup(),
 	}
 	if e.CanEditPoints() {
 		p.line = "labels.lineEditor.edit"
@@ -259,20 +260,59 @@ func (a *App) sections(l look) {
 			}
 		})
 	})
+	if l.arrange {
+		a.arranging(l.distribute)
+	}
 	section(say("labels.actions"), func() {
 		row(func() {
 			a.square(button{icon: "duplicate", label: say("labels.duplicateSelection"), click: a.act((*editor.Editor).Duplicate)})
 			a.square(button{icon: "delete", label: say("labels.delete"), click: a.press("Delete", editor.Modifiers{})})
-			if l.many {
+			if l.group {
 				a.square(button{icon: "group", label: say("labels.group"), click: a.act((*editor.Editor).Group)})
 			}
-			if l.grouped {
+			if l.ungroup {
 				a.square(button{icon: "ungroup", label: say("labels.ungroup"), click: a.act((*editor.Editor).Ungroup)})
 			}
 			if l.line != "" {
 				a.square(button{icon: "edit-points", label: say(l.line), click: a.act((*editor.Editor).EditPoints)})
 			}
 		})
+	})
+}
+
+// arranging shows the buttons that align and distribute what is selected.
+func (a *App) arranging(distribute bool) {
+	say := a.Texts.Text
+	type part struct {
+		icon, label string
+		to          editor.Edge
+	}
+	section(say("labels.align"), func() {
+		for _, line := range []struct {
+			axis  editor.Axis
+			parts [3]part
+			last  part
+		}{
+			{editor.Across, [3]part{
+				{"arrange-left", say("labels.alignLeft"), editor.Start},
+				{"arrange-center", say("labels.centerHorizontally"), editor.Middle},
+				{"arrange-right", say("labels.alignRight"), editor.End},
+			}, part{icon: "distribute-across", label: say("labels.distributeHorizontally")}},
+			{editor.Down, [3]part{
+				{"arrange-top", say("labels.alignTop"), editor.Start},
+				{"arrange-middle", say("labels.centerVertically"), editor.Middle},
+				{"arrange-bottom", say("labels.alignBottom"), editor.End},
+			}, part{icon: "distribute-down", label: say("labels.distributeVertically")}},
+		} {
+			row(func() {
+				for _, b := range line.parts {
+					a.square(button{icon: b.icon, label: b.label, click: a.act(func(e *editor.Editor) { e.Align(line.axis, b.to) })})
+				}
+				if distribute {
+					a.square(button{icon: line.last.icon, label: line.last.label, click: a.act(func(e *editor.Editor) { e.Distribute(line.axis) })})
+				}
+			})
+		}
 	})
 }
 
