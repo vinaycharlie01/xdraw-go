@@ -7,6 +7,7 @@ import (
 
 	"github.com/vinaycharlie01/xdraw-go/internal/domain/element"
 	"github.com/vinaycharlie01/xdraw-go/internal/domain/geom"
+	"github.com/vinaycharlie01/xdraw-go/internal/domain/tool"
 )
 
 func (e *Editor) selecting(at, p geom.Point, m Modifiers) gesture {
@@ -17,6 +18,16 @@ func (e *Editor) selecting(at, p geom.Point, m Modifiers) gesture {
 		return g
 	}
 	hit, onSelected, added := e.top(p), e.inSelection(p), false
+	if locked := e.lockedAt(p); locked != nil {
+		if e.now.locked != locked.ID {
+			e.forgetLocked()
+		}
+		if !e.pressedSelected { // it covers the others
+			hit = nil
+		}
+	} else {
+		e.forgetLocked()
+	}
 	var next *element.Element // what an Alt+click selects
 	if m.Alt && !m.Ctrl && !m.Shift {
 		next = e.beneath(p)
@@ -84,9 +95,11 @@ func (e *Editor) selecting(at, p geom.Point, m Modifiers) gesture {
 				if e.snaps(m) {
 					e.references(originals)
 				}
+				e.aimAt(e.goal(p))
 				return
 			}
 		}
+		e.aimAt(e.goal(e.view.Scene(to)))
 		e.move(before, distance())
 	}
 	return gesture{move: move, up: func(to geom.Point, m Modifiers) {
@@ -132,27 +145,6 @@ func (e *Editor) boxing(from geom.Point, m Modifiers) gesture {
 			e.capture()
 		},
 	}
-}
-
-// boxed draws the selection box, and returns what is in it.
-func (e *Editor) boxed(from, to geom.Point) map[string]bool {
-	box := element.Bounds{min(from[0], to[0]), min(from[1], to[1]), max(from[0], to[0]), max(from[1], to[1])}
-	e.box = &box
-	all, ids := e.byID(), map[string]bool{}
-	for _, el := range e.now.elements {
-		if b := all.Bounds(el); !el.Locked && el.ContainerID == nil &&
-			box[0] <= b[0] && box[1] <= b[1] && b[2] <= box[2] && b[3] <= box[3] {
-			ids[el.ID] = true
-		}
-	}
-	for _, el := range e.now.elements { // a group is in the box as a whole, or not at all
-		if n := len(el.GroupIDs); n > 0 && !ids[el.ID] && !el.Locked && el.ContainerID == nil {
-			for _, other := range members(e.now.elements, el.GroupIDs[n-1]) {
-				delete(ids, other.ID)
-			}
-		}
-	}
-	return ids
 }
 
 // moved are the elements that move with the selected ones: labels, and what is
@@ -241,15 +233,87 @@ func setOrigin(el, was *element.Element, points []geom.Point) {
 	setPoints(el, points)
 }
 
-// frameAt returns the topmost frame around a place, or nil.
-func (e *Editor) frameAt(p geom.Point) *element.Element {
-	all := e.byID()
-	for _, el := range slices.Backward(e.now.elements) {
-		if el.IsFrameLike() && !el.Locked && within(all, el, p, 0) {
-			return el
+// frameAt is the frame that something new at a place goes into, or nil.
+func (e *Editor) frameAt(p geom.Point) *element.Element { return e.frameFor(p, nil, nil) }
+
+// frameFor is the frame that elements go into at a place, or nil: the topmost
+// there, unless something else lies on it. Then it is the frame of that, or
+// still the one the elements are in. It ports getTopLayerFrameAtSceneCoords.
+func (e *Editor) frameFor(p geom.Point, moved map[string]bool, current *string) *element.Element {
+	m, top := e.byID(), -1
+	around := map[string]*element.Element{}
+	for i, el := range e.now.elements {
+		if el.IsFrameLike() && !el.Locked && within(m, el, p, 0) {
+			top, around[el.ID] = i, el
 		}
 	}
-	return nil
+	if top < 0 {
+		return nil
+	}
+	for i, el := range slices.Backward(e.now.elements) {
+		if i <= top {
+			break
+		}
+		if moved[el.ID] || el.ContainerID != nil && moved[*el.ContainerID] || !e.hits(m, el, p) {
+			continue
+		}
+		if el.IsFrameLike() && !el.Locked {
+			break
+		}
+		if current != nil && around[*current] != nil {
+			return around[*current]
+		}
+		if el.FrameID == nil {
+			return nil
+		}
+		return around[*el.FrameID]
+	}
+	return e.now.elements[top]
+}
+
+// goal is the frame that the selected elements are dropped into at a place.
+func (e *Editor) goal(at geom.Point) *element.Element {
+	selected := e.Selection()
+	if len(selected) == 0 || slices.ContainsFunc(selected, (*element.Element).IsFrameLike) {
+		return nil
+	}
+	current := selected[0].FrameID
+	for _, el := range selected {
+		if !sameFrame(el.FrameID, current) {
+			current = nil
+		}
+	}
+	return e.frameFor(at, e.now.selected, current)
+}
+
+// TargetFrame is the frame to show, because what is dragged goes into it, or
+// what is drawn or about to be. It is nil if there is none.
+func (e *Editor) TargetFrame() *element.Element {
+	if e.target == "" {
+		return nil
+	}
+	return e.find(e.target)
+}
+
+func (e *Editor) aimAt(frame *element.Element) {
+	id := ""
+	if frame != nil {
+		id = frame.ID
+	}
+	if e.target != id {
+		e.target = id
+		e.revision++
+	}
+}
+
+// fillsFrames tells whether what a tool draws goes into frames.
+func fillsFrames(t tool.Type) bool {
+	switch t {
+	case tool.Rectangle, tool.Diamond, tool.Ellipse, tool.StickyNote, tool.Line, tool.Arrow, tool.Freedraw, tool.Text, tool.Frame:
+		return true
+	default:
+		return false
+	}
 }
 
 // moveToFrame puts the selected elements into the frame that they were dropped
@@ -261,7 +325,7 @@ func (e *Editor) moveToFrame(at geom.Point) {
 			return
 		}
 	}
-	frame := e.frameAt(at)
+	frame := e.goal(at)
 	if frame != nil {
 		id = &frame.ID
 	}
@@ -286,14 +350,47 @@ func (e *Editor) moveToFrame(at geom.Point) {
 // fillFrame puts what a new frame surrounds into it.
 func (e *Editor) fillFrame(id string) {
 	all := e.byID()
-	box := all.Bounds(all[id])
 	e.change(func(el *element.Element) bool {
-		b := all.Bounds(el)
-		if el.IsFrameLike() || el.FrameID != nil || el.Locked ||
-			b[0] < box[0] || b[1] < box[1] || b[2] > box[2] || b[3] > box[3] {
+		if !fits(all, el, all[id]) {
 			return false
 		}
 		el.FrameID = &id
 		return true
 	})
+}
+
+// fits tells whether a new frame takes an element.
+func fits(m element.Map, el, frame *element.Element) bool {
+	box, b := m.Bounds(frame), m.Bounds(el)
+	return !el.IsFrameLike() && el.FrameID == nil && !el.Locked &&
+		b[0] >= box[0] && b[1] >= box[1] && b[2] <= box[2] && b[3] <= box[3]
+}
+
+// Enclosed are the boxes around the elements and groups that go into the frame
+// that is being drawn.
+func (e *Editor) Enclosed() []element.Bounds {
+	frame := e.find(e.framing)
+	if frame == nil {
+		return nil
+	}
+	m, groups := e.byID(), map[string][]*element.Element{}
+	var names []string
+	for _, el := range e.now.elements {
+		if !fits(m, el, frame) {
+			continue
+		}
+		name := el.ID
+		if n := len(el.GroupIDs); n > 0 {
+			name = el.GroupIDs[n-1]
+		}
+		if groups[name] == nil {
+			names = append(names, name)
+		}
+		groups[name] = append(groups[name], el)
+	}
+	boxes := make([]element.Bounds, len(names))
+	for i, name := range names {
+		boxes[i] = m.CommonBounds(groups[name])
+	}
+	return boxes
 }

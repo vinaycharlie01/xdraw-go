@@ -371,7 +371,7 @@ type keys struct {
 }
 
 func (e *Editor) keysOf(m Modifiers) keys {
-	return keys{locked: m.Shift, inside: m.Alt, free: !e.attaches(m), anywhere: !e.midpoints}
+	return keys{locked: m.Shift, inside: m.Alt, free: !e.attaches(m), anywhere: !e.midpoints || e.grid.On}
 }
 
 // snaps tells whether the end that is dragged snaps to the middles of sides. The
@@ -414,7 +414,11 @@ func (e *Editor) holds(m element.Map, arrow *element.Element, n end, at, pointer
 		out[n] = hold{true, hit, inside, at}
 		if !m.Surrounds(hit, seen) {
 			out[n].mode = orbit
-			if p, ok := e.project(m, arrow, at, hit, n, k.snaps()); ok {
+			to := at
+			if e.grid.On && !k.locked {
+				to = e.outlineOnGrid(m, hit, pointer, onCanvas(m, arrow, arrow.Points[n.neighbour(arrow)]))
+			}
+			if p, ok := e.project(m, arrow, to, hit, n, k.snaps()); ok {
 				out[n].focus = p
 			}
 		}
@@ -780,7 +784,7 @@ func (e *Editor) focus(id string, n end, p geom.Point, k keys, wasOther *element
 	}
 	if hit == nil {
 		points := slices.Clone(m[id].Points)
-		points[n.index(m[id])] = onLine(m, m[id], p)
+		points[n.index(m[id])] = onLine(m, m[id], e.onGrid(p, Modifiers{}))
 		e.changeOne(id, func(el *element.Element) { reshape(el, points) })
 		e.bind(id, n, nil)
 	} else {

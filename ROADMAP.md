@@ -2,19 +2,19 @@
 
 What the desktop app in Go has of the web app it replaces, and what is still missing. The goal is the same features, look and behavior. The list was made from the source of the web app: its actions, tools, shortcuts, menus and dialogs.
 
-**68 features are pending.** They are done one by one, from top to bottom.
+**63 features are pending.** They are done one by one, from top to bottom.
 
 | Phase | Done | Pending |
 | --- | --- | --- |
 | [1. Arrows and lines](#1-arrows-and-lines) | 11 | 0 |
-| [2. Selecting and arranging](#2-selecting-and-arranging) | 6 | 9 |
+| [2. Selecting and arranging](#2-selecting-and-arranging) | 11 | 4 |
 | [3. Shapes, text and style](#3-shapes-text-and-style) | 1 | 19 |
 | [4. Look of the app](#4-look-of-the-app) | 1 | 17 |
 | [5. Files and clipboard](#5-files-and-clipboard) | 2 | 9 |
 | [6. Library, charts and diagrams](#6-library-charts-and-diagrams) | 0 | 4 |
 | [7. Working together](#7-working-together) | 0 | 6 |
 | [8. AI and the web](#8-ai-and-the-web) | 0 | 4 |
-| **Total** | **21** | **68** |
+| **Total** | **26** | **63** |
 
 S, M and L are the sizes of the work: small, medium, large. The names after it are where the feature is in the old source, under `frontend/packages` or `frontend/xdraw-app` of commit `bab6b59`.
 
@@ -55,17 +55,17 @@ First, as most drawings use them.
 - [x] **2.2** Alt+click goes through elements that lie on each other · S · `App.tsx`
 - [x] **2.3** Align left, right, top, bottom and to the middles (Ctrl+Shift+arrows) · S · `element/align.ts`
 - [x] **2.4** Distribute evenly, both ways · S · `element/distribute.ts`
-- [ ] [**2.5**](roadmap/2-selecting-and-arranging.md#25-flip) Flip, both ways (Shift+H, Shift+V) · M · `actionFlip.ts`
-- [ ] [**2.6**](roadmap/2-selecting-and-arranging.md#26-lock-elements) Lock elements, and unlock one or all (Ctrl+Shift+L) · M · `actionElementLock.ts`
+- [x] **2.5** Flip, both ways (Shift+H, Shift+V) · M · `actionFlip.ts`
+- [x] **2.6** Lock elements, and unlock one or all (Ctrl+Shift+L) · M · `actionElementLock.ts`
 - [x] **2.7** Copy and paste styles (Ctrl+Alt+C, Ctrl+Alt+V) · S · `actionStyles.ts`
 - [x] **2.8** Guides that snap to other elements and gaps (Alt+S) · L · `snapping.ts`
-- [ ] [**2.9**](roadmap/2-selecting-and-arranging.md#29-grid) Grid: show it and snap to it (Ctrl+') · M · `gridMode`
+- [x] **2.9** Grid: show it and snap to it (Ctrl+') · M · `gridMode`
 - [ ] [**2.10**](roadmap/2-selecting-and-arranging.md#210-lasso-selection) Lasso selection · M · `lasso`
-- [ ] [**2.11**](roadmap/2-selecting-and-arranging.md#211-box-selection-by-touching) Box selection that also takes what it only touches · S · `boxSelectionMode`
+- [x] **2.11** Box selection that also takes what it only touches · S · `boxSelectionMode`
 - [ ] [**2.12**](roadmap/2-selecting-and-arranging.md#212-change-the-type-of-a-shape) Change a shape into another type (Tab) · M · `ConvertElementTypePopup.tsx`
-- [ ] [**2.13**](roadmap/2-selecting-and-arranging.md#213-frame-tools) Frame tools: wrap the selection, select all in it, take all out, rename, clipping and visibility · M · `actionFrame.ts`
+- [ ] [**2.13**](roadmap/2-selecting-and-arranging.md#213-frame-tools) Frame tools: wrap the selection, select all in it, take all out, rename, clipping and visibility; a frame that is resized takes in what it then surrounds · M · `actionFrame.ts`
 - [ ] [**2.14**](roadmap/2-selecting-and-arranging.md#214-right-click-menu) Right-click menu, for elements and the canvas; dragging with the right button pans · M · `App.contextMenu.tsx`
-- [ ] [**2.15**](roadmap/2-selecting-and-arranging.md#215-show-the-target-frame) Outline the frame that what is dragged would go into · S · `frameToHighlight`
+- [x] **2.15** Outline the frame that what is dragged would go into · S · `frameToHighlight`
 
 ## 3. Shapes, text and style
 
@@ -154,7 +154,7 @@ The server part of AI exists.
 
 ## Done
 
-1446 of 1469 recorded cases give the same result as in the old app. They cover the features below and those ticked above, not the pending ones. The other 23 are under [Different on purpose](#different-on-purpose).
+1703 of 1726 recorded cases give the same result as in the old app. They cover the features below and those ticked above, not the pending ones. The other 23 are under [Different on purpose](#different-on-purpose).
 
 **Tools**
 
@@ -172,11 +172,15 @@ The server part of AI exists.
 - [x] Reach what is in a group: a double click enters it, Ctrl+click and Ctrl+drag select the elements themselves, Escape leaves it again; all of it works inside of nested groups
 - [x] Go through what lies on each other with Alt+click
 - [x] Align with Ctrl+Shift+arrow and distribute with Alt+H and Alt+V, or with the buttons in the panel; a group moves as one
+- [x] Mirror with Shift+H and Shift+V; an arrow that is attached swaps its heads
+- [x] Lock with Ctrl+Shift+L. A click on something locked shows a button that unlocks it, and the menu unlocks all
+- [x] A grid with Ctrl+' or from the menu, that everything lands on; Ctrl puts something beside it. Its size is read from files and saved in them
+- [x] A selection box that takes what it surrounds, or also what it touches, as chosen in the menu
 - [x] Copy and paste styles, with Ctrl+Alt+C and Ctrl+Alt+V
 - [x] Labels in shapes and on arrows, with wrapping; sticky notes that fit their text
 - [x] Drag the points of a line or arrow, and bend it; edit them one by one, with Ctrl+Enter, a double click on a line or a button in the panel
 - [x] Close lines into polygons by choosing a background, and break them open again in the panel
-- [x] Frames that hold, move and drop what is in them
+- [x] Frames that hold, move and drop what is in them; the one that something would go into is outlined, and so is what a new frame takes in
 - [x] Arrows that attach to shapes and follow them; sharp, curved and elbow ones, to choose in the panel or with `A`
 - [x] Labels of arrows that can be dragged along them
 - [x] In the menu: whether arrows attach (Ctrl does the opposite), and whether they snap to the middles of sides; both are kept
@@ -218,6 +222,7 @@ The server part of AI exists.
 - A line whose ends join when it gets a background is saved with its new size. The old app saves the one from before.
 - Aligning or distributing a frame takes along what is in it. The old app moves only the frame.
 - The label of a shape in a group is selected with its shape. After typing it, the old app also counts it as an element of its own.
+- The grid, the kind of selection box and "Unlock all" are in the main menu, until there is a [right-click menu](roadmap/2-selecting-and-arranging.md#214-right-click-menu). "Unlock all" is always listed, and does nothing when nothing is locked or something is selected.
 - Every turn of the wheel zooms. The old app loses one right after it zoomed.
 - While resizing and drawing, the guides show at once. In the old app they show one movement of the pointer late.
 - The old app says "Double-click to toggle the arrowhead" over the end of an arrow, but a double click there writes its label. The port does the same, without saying otherwise.

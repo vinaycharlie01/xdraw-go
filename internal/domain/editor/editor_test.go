@@ -58,6 +58,14 @@ var buttons = map[string]func(e *editor.Editor){
 		next.FontSize = 28
 		e.Restyle(next)
 	},
+	"unlockAllElements":    (*editor.Editor).UnlockAll,
+	"boxSelection-contain": func(e *editor.Editor) { touch(e, false) },
+	"boxSelection-overlap": func(e *editor.Editor) { touch(e, true) },
+	"sloppiness-architect": func(e *editor.Editor) {
+		next := e.Style()
+		next.Roughness = 0
+		e.Restyle(next)
+	},
 	"strokeWidth-bold": func(e *editor.Editor) {
 		next := e.Style()
 		next.Width = 4
@@ -67,6 +75,12 @@ var buttons = map[string]func(e *editor.Editor){
 
 func align(axis editor.Axis, to editor.Edge) func(*editor.Editor) {
 	return func(e *editor.Editor) { e.Align(axis, to) }
+}
+
+func touch(e *editor.Editor, on bool) {
+	if e.Touching() != on {
+		e.ToggleTouching()
+	}
 }
 
 func fill(background string) func(*editor.Editor) {
@@ -114,6 +128,10 @@ func play(t *testing.T, e *editor.Editor, step string, h *hand) {
 		move(points[1:])
 	}
 	drag := func(points []geom.Point) {
+		if e.UnlockButtonAt(points[0]) { // the window has a button there
+			e.Unlock()
+			return
+		}
 		press(points)
 		e.Up(h.at, s.Held)
 	}

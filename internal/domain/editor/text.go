@@ -94,6 +94,9 @@ func (e *Editor) Write(at geom.Point) {
 
 func (e *Editor) writeNew(p geom.Point) {
 	el := e.newText(p)
+	if e.grid.On { // it starts in the corner of the square
+		el.X, el.Y = math.Floor(p[0]/e.grid.Size)*e.grid.Size, math.Floor(p[1]/e.grid.Size)*e.grid.Size
+	}
 	e.place(el)
 	e.selectOnly(nil)
 	e.now.entered = ""

@@ -1,6 +1,7 @@
 package editor
 
 import (
+	"maps"
 	"slices"
 	"strings"
 
@@ -22,10 +23,13 @@ type change struct {
 	selected map[string]bool                // whether it became selected, or stopped being so
 	edited   [2]string                      // the line whose points are edited, before and after
 	entered  [2]string                      // the group that is entered, before and after
+	locked   [2]string                      // the locked element or group that was clicked
+	together [2]map[string]bool             // the groups of what was locked together
 }
 
 func (c change) reversed() change {
-	r := change{elements: make(map[string][2]*element.Element, len(c.elements)), selected: make(map[string]bool, len(c.selected)), edited: [2]string{c.edited[1], c.edited[0]}, entered: [2]string{c.entered[1], c.entered[0]}}
+	r := change{elements: make(map[string][2]*element.Element, len(c.elements)), selected: make(map[string]bool, len(c.selected)), edited: [2]string{c.edited[1], c.edited[0]}, entered: [2]string{c.entered[1], c.entered[0]},
+		locked: [2]string{c.locked[1], c.locked[0]}, together: [2]map[string]bool{c.together[1], c.together[0]}}
 	for id, pair := range c.elements {
 		r.elements[id] = [2]*element.Element{pair[1], pair[0]}
 	}
@@ -36,7 +40,8 @@ func (c change) reversed() change {
 }
 
 func between(a, b content) change {
-	c := change{elements: map[string][2]*element.Element{}, selected: map[string]bool{}, edited: [2]string{a.edited, b.edited}, entered: [2]string{a.entered, b.entered}}
+	c := change{elements: map[string][2]*element.Element{}, selected: map[string]bool{}, edited: [2]string{a.edited, b.edited}, entered: [2]string{a.entered, b.entered},
+		locked: [2]string{a.locked, b.locked}, together: [2]map[string]bool{a.together, b.together}}
 	old := element.NewMap(a.elements)
 	for _, el := range b.elements {
 		if before := old[el.ID]; before != el {
@@ -67,7 +72,8 @@ func (e *Editor) capture() {
 	}
 	c := between(e.history.known, e.now)
 	e.history.known = e.now
-	if len(c.elements) == 0 && len(c.selected) == 0 && c.edited[0] == c.edited[1] && c.entered[0] == c.entered[1] {
+	if len(c.elements) == 0 && len(c.selected) == 0 && c.edited[0] == c.edited[1] && c.entered[0] == c.entered[1] &&
+		c.locked[0] == c.locked[1] && maps.Equal(c.together[0], c.together[1]) {
 		return
 	}
 	e.history.undo = append(e.history.undo, c)
@@ -165,6 +171,13 @@ func (e *Editor) apply(c change) bool {
 		if len(members(next, to)) > 0 {
 			e.now.entered = to
 		}
+	}
+	if c.locked[0] != c.locked[1] {
+		seen = seen || e.now.locked != c.locked[1]
+		e.now.locked = c.locked[1]
+	}
+	if !maps.Equal(c.together[0], c.together[1]) {
+		seen, e.now.together = true, c.together[1]
 	}
 	e.revision++
 	return seen

@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"maps"
+	"math"
 	"slices"
 
 	"github.com/vinaycharlie01/xdraw-go/internal/domain/drawing"
@@ -66,7 +67,7 @@ func (e *Editor) Load(data []byte) error {
 	was := *e
 	*e = *New(e.source, e.measurer)
 	e.size, e.document, e.background = was.size, doc, read.Background
-	e.snapping, e.binding, e.midpoints = was.snapping, was.binding, was.midpoints
+	e.snapping, e.binding, e.midpoints, e.touching, e.grid = was.snapping, was.binding, was.midpoints, was.touching, was.grid
 	e.now.elements = read.Elements
 	for _, el := range read.Elements { // they are sorted by these
 		if el.Index == nil {
@@ -100,6 +101,12 @@ func (e *Editor) restoreView(state map[string]json.RawMessage) {
 	}
 	read(snappingState, &e.snapping)
 	read(midpointState, &e.midpoints)
+	e.readGrid(read)
+	var boxes string
+	if read(boxState, &boxes) {
+		e.touching = boxes == boxTouches
+	}
+	read(togetherState, &e.now.together)
 	var binding string
 	if read(bindingState, &binding) && (binding == bindingOn || binding == bindingOff) {
 		e.binding = binding == bindingOn
@@ -173,11 +180,33 @@ func (d *document) element(el *element.Element) (map[string]json.RawMessage, err
 	return out, nil
 }
 
+// readGrid takes over the grid of a drawing, as far as one can draw on it.
+func (e *Editor) readGrid(read func(name string, into any) bool) {
+	read(gridState, &e.grid.On)
+	var size, step float64
+	if read(gridSizeState, &size) {
+		e.grid.Size = geom.Clamp(math.Round(size), 1, mostGrid)
+	}
+	if read(gridStepState, &step) {
+		e.grid.Step = int(geom.Clamp(math.Round(step), 1, mostGrid))
+	}
+}
+
 // These are the settings in the appState of a drawing that is kept.
 const (
 	snappingState = "objectsSnapModeEnabled"
 	midpointState = "isMidpointSnappingEnabled"
 	bindingState  = "bindingPreference"
+	boxState      = "boxSelectionMode"
+
+	// these are in files too
+	gridState     = "gridModeEnabled"
+	gridSizeState = "gridSize"
+	gridStepState = "gridStep"
+	togetherState = "lockedMultiSelections"
+
+	boxHolds, boxTouches = "contain", "overlap"
+	mostGrid             = 100
 
 	bindingOn, bindingOff = "enabled", "disabled"
 )
@@ -191,7 +220,11 @@ func (e *Editor) Keep() ([]byte, error) {
 	if e.binding {
 		binding = bindingOn
 	}
-	return e.save(map[string]any{snappingState: e.snapping, midpointState: e.midpoints, bindingState: binding})
+	boxes := boxHolds
+	if e.touching {
+		boxes = boxTouches
+	}
+	return e.save(map[string]any{boxState: boxes, snappingState: e.snapping, midpointState: e.midpoints, bindingState: binding})
 }
 
 func (e *Editor) save(settings map[string]any) ([]byte, error) {
@@ -216,10 +249,14 @@ func (e *Editor) save(settings map[string]any) ([]byte, error) {
 	for name, value := range e.document.state {
 		state[name] = value
 	}
-	for _, name := range [3]string{snappingState, midpointState, bindingState} {
+	for _, name := range [4]string{snappingState, midpointState, bindingState, boxState} {
 		delete(state, name)
 	}
 	maps.Copy(state, settings)
+	state[gridState], state[gridSizeState], state[gridStepState] = e.grid.On, e.grid.Size, e.grid.Step
+	if delete(state, togetherState); len(e.now.together) > 0 {
+		state[togetherState] = e.now.together
+	}
 	state["scrollX"], state["scrollY"] = e.view.Scroll[0], e.view.Scroll[1]
 	state["zoom"] = map[string]float64{"value": e.view.Zoom}
 	state["viewBackgroundColor"] = e.background

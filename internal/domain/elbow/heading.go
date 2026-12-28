@@ -99,3 +99,9 @@ func headedFromDiamond(el *element.Element, middle, p geom.Point) heading {
 
 // Level reports whether a line between two points is level, not upright.
 func Level(from, to geom.Point) bool { return headed(to, from).horizontal() }
+
+// SideLevel reports whether the side of a shape that a point is on is the left
+// or the right one, so that an arrow gets there level.
+func SideLevel(el *element.Element, box element.Bounds, p geom.Point) bool {
+	return headedFrom(el, box, p).horizontal()
+}

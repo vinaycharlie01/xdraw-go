@@ -199,12 +199,13 @@ func (e *Editor) segmentAt(p geom.Point) (Segment, bool) {
 func (e *Editor) moving(from geom.Point, index int) gesture {
 	id, moved := e.Selection()[0].ID, false
 	return gesture{
-		move: func(at geom.Point, _ Modifiers) {
+		move: func(at geom.Point, m Modifiers) {
 			p, el := e.view.Scene(at), e.find(id)
 			if !moved && geom.Distance(p, from)*e.view.Zoom < quickDrag || index >= len(el.Points) {
 				return
 			}
 			moved = true
+			p = e.onGrid(p, m)
 			s := element.FixedSegment{Index: index, Start: el.Points[index-1], End: el.Points[index]}
 			axis := 0
 			if elbow.Level(s.Start, s.End) {

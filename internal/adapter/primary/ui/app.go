@@ -255,6 +255,7 @@ func (a *App) View() {
 				}
 			})
 		a.typing()
+		a.unlocking()
 		a.toolbar()
 		a.panel()
 		a.footer()

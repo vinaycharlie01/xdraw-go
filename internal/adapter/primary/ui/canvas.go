@@ -28,6 +28,7 @@ func (a *App) paint(p *ui.Painter, r ui.Rect) {
 	e, v := a.editor, a.editor.View()
 	dark := p.Theme().Dark
 	p.Fill(r, paint(color.Themed(e.Background(), dark), 1), 0)
+	a.grid(p, r)
 	zoom := float32(v.Zoom)
 	from, to := v.Scene(geom.Point{}), v.Scene(geom.Point{float64(r.W), float64(r.H)})
 	p.Transform(ui.Matrix{A: zoom, D: zoom, X: float32(v.Scroll[0]) * zoom, Y: float32(v.Scroll[1]) * zoom}, func() {
@@ -39,6 +40,7 @@ func (a *App) paint(p *ui.Painter, r ui.Rect) {
 		})
 	})
 	a.attachment(p)
+	a.highlights(p)
 	a.selection(p)
 	if at, ok := a.tipLit(); ok {
 		a.lights(p, at)
@@ -109,6 +111,30 @@ func outlineOf(b element.Bounds, by float64, angle geom.Radians) *ui.Path {
 	return path.Close().Join(ui.MiterJoin)
 }
 
+// frameOutline is a box with the corners of a frame, in pixels.
+func frameOutline(from, to geom.Point) *ui.Path {
+	x1, y1, x2, y2 := float32(from[0]), float32(from[1]), float32(to[0]), float32(to[1])
+	return new(ui.Path).MoveTo(x1+frameRadius, y1).LineTo(x2-frameRadius, y1).QuadTo(x2, y1, x2, y1+frameRadius).
+		LineTo(x2, y2-frameRadius).QuadTo(x2, y2, x2-frameRadius, y2).
+		LineTo(x1+frameRadius, y2).QuadTo(x1, y2, x1, y2-frameRadius).
+		LineTo(x1, y1+frameRadius).QuadTo(x1, y1, x1+frameRadius, y1).Close()
+}
+
+// border draws a line around a box on the canvas, a bit away from it.
+func (a *App) border(p *ui.Painter, b element.Bounds, c s.Color, dash ...float32) {
+	a.turnedBorder(p, b, borderGap, 0, c, dash...)
+}
+
+func (a *App) turnedBorder(p *ui.Painter, b element.Bounds, gap float64, angle geom.Radians, c s.Color, dash ...float32) {
+	v := a.editor.View()
+	from, to := v.Pixel(geom.Point{b[0], b[1]}), v.Pixel(geom.Point{b[2], b[3]})
+	path := outlineOf(element.Bounds{from[0] - gap, from[1] - gap, to[0] + gap, to[1] + gap}, 0, angle)
+	if len(dash) > 0 {
+		path.Dash(0, dash...).Cap(ui.ButtCap)
+	}
+	p.StrokePath(path, 1, c)
+}
+
 // attachment shows the shape that an arrow would be attached to. It ports
 // renderBindingHighlightForBindableElement_simple.
 func (a *App) attachment(p *ui.Painter) {
@@ -128,11 +154,7 @@ func (a *App) attachment(p *ui.Painter) {
 		switch o := el.Outline(0); {
 		case el.IsFrameLike():
 			from, to := v.Pixel(geom.Point{el.X, el.Y}), v.Pixel(geom.Point{el.X + el.Width, el.Y + el.Height})
-			x1, y1, x2, y2 := float32(from[0]), float32(from[1]), float32(to[0]), float32(to[1])
-			path.MoveTo(x1+frameRadius, y1).LineTo(x2-frameRadius, y1).QuadTo(x2, y1, x2, y1+frameRadius).
-				LineTo(x2, y2-frameRadius).QuadTo(x2, y2, x2-frameRadius, y2).
-				LineTo(x1+frameRadius, y2).QuadTo(x1, y2, x1, y2-frameRadius).
-				LineTo(x1, y1+frameRadius).QuadTo(x1, y1, x1+frameRadius, y1).Close()
+			path = frameOutline(from, to)
 			width = 2
 		case o.Round != nil:
 			const parts = 72
@@ -200,14 +222,6 @@ func (a *App) selection(p *ui.Painter) {
 		return
 	}
 	m := element.NewMap(e.Elements())
-	around := func(b element.Bounds, gap float64, angle geom.Radians, c s.Color, dash ...float32) {
-		from, to := v.Pixel(geom.Point{b[0], b[1]}), v.Pixel(geom.Point{b[2], b[3]})
-		path := outlineOf(element.Bounds{from[0] - gap, from[1] - gap, to[0] + gap, to[1] + gap}, 0, angle)
-		if len(dash) > 0 {
-			path.Dash(0, dash...).Cap(ui.ButtCap)
-		}
-		p.StrokePath(path, 1, c)
-	}
 	alone := len(selected) == 1
 	if !alone || !selected[0].IsLinear() || len(selected[0].Points) > 2 && !selected[0].Elbowed {
 		groups, rest := e.Outlines()
@@ -217,9 +231,9 @@ func (a *App) selection(p *ui.Painter) {
 				gap = 0
 			}
 			if el.Locked {
-				around(m.Box(el), gap, el.Angle, lockedColor, 8, 4)
+				a.turnedBorder(p, m.Box(el), gap, el.Angle, lockedColor, 8, 4)
 			} else {
-				around(m.Box(el), gap, el.Angle, selectionColor)
+				a.turnedBorder(p, m.Box(el), gap, el.Angle, selectionColor)
 			}
 		}
 		for _, g := range groups {
@@ -227,11 +241,11 @@ func (a *App) selection(p *ui.Painter) {
 			if g.Locked {
 				c = lockedColor
 			}
-			around(g.Box, borderGap, 0, c, 8, 4)
+			a.border(p, g.Box, c, 8, 4)
 		}
 	}
 	if !alone {
-		around(m.CommonBounds(selected), borderGap, 0, selectionColor, 2, 2)
+		a.border(p, m.CommonBounds(selected), selectionColor, 2, 2)
 	}
 	a.points(p)
 	for _, part := range e.Segments() {

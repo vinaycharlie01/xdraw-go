@@ -273,6 +273,11 @@ func (m Map) withLabel(e *Element, b Bounds, label *Element) Bounds {
 	return b
 }
 
+// Intersect is what the boxes have in common.
+func (b Bounds) Intersect(o Bounds) Bounds {
+	return Bounds{max(b[0], o[0]), max(b[1], o[1]), min(b[2], o[2]), min(b[3], o[3])}
+}
+
 // Overlaps reports whether the boxes have an area in common.
 func (b Bounds) Overlaps(o Bounds) bool {
 	return b[0] < o[2] && b[2] > o[0] && b[1] < o[3] && b[3] > o[1]

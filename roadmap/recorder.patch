@@ -21,7 +21,7 @@ index 25fd215..89a83eb 100644
  		return err
  	}
 diff --git a/backend/tools/uiparity/play.go b/backend/tools/uiparity/play.go
-index b59389a..7dfba93 100644
+index b59389a..5c8dbe1 100644
 --- a/backend/tools/uiparity/play.go
 +++ b/backend/tools/uiparity/play.go
 @@ -1,6 +1,7 @@
@@ -32,7 +32,7 @@ index b59389a..7dfba93 100644
  	"context"
  	"encoding/json"
  	"fmt"
-@@ -40,27 +41,41 @@ var modifiers = map[string]chromedp.Modifier{
+@@ -40,27 +41,42 @@ var modifiers = map[string]chromedp.Modifier{
  	"shift": chromedp.ModifierShift, "ctrl": chromedp.ModifierCtrl, "alt": chromedp.ModifierAlt,
  }
  
@@ -60,7 +60,8 @@ index b59389a..7dfba93 100644
 -func parse(step string) (action, error) {
 +//	choose name             a button of the panel, by its data-testid
 +//	choose arrowhead_end x  what an end of an arrow looks like, or none
-+//	choose arrowBinding     a setting in the menu of the canvas, and midpointSnapping
++//	choose arrowBinding     a setting in the menu of the canvas, midpointSnapping and unlockAllElements
++//	choose boxSelection-x   what a selection box takes, contain or overlap
 +func (p *player) parse(step string) (action, error) {
 +	kept := &p.kept
  	verb, what, _ := strings.Cut(step, " ")
@@ -77,7 +78,7 @@ index b59389a..7dfba93 100644
  		verb = "key"
  	}
  	wrong := fmt.Errorf("unknown step %q", step)
-@@ -74,25 +89,55 @@ func parse(step string) (action, error) {
+@@ -74,25 +90,58 @@ func parse(step string) (action, error) {
  			return nil, wrong
  		}
  		return drag([]point{at}, held), nil
@@ -85,12 +86,15 @@ index b59389a..7dfba93 100644
 +		if end, head, ok := strings.Cut(what, " "); ok {
 +			return chooseHead(end, head)
 +		}
++		if mode, ok := strings.CutPrefix(what, "boxSelection-"); ok {
++			return chooseBoxSelection(mode), nil
++		}
 +		if settings[what] {
 +			return chooseSetting(what), nil
 +		}
 +		name := cmp.Or(labels[what], what)
 +		return chromedp.Func(func(ctx context.Context, t *chromedp.Target) error {
-+			return chromedp.Do(ctx, chromedp.Evaluate[chromedp.Void](fmt.Sprintf("document.querySelector('[data-testid=%[1]q], .App-menu__left button[aria-label=%[1]q]').click()", name)), chromedp.Sleep(frame))
++			return chromedp.Do(ctx, chromedp.Evaluate[chromedp.Void](fmt.Sprintf("document.querySelector('[data-testid=%[1]q], .App-menu__left button[aria-label=%[1]q], .App-menu__left label[title=%[1]q] input').click()", name)), chromedp.Sleep(frame))
 +		}), nil
  	case "key":
  		return steps(key(input.DispatchKeyEventTypeRawKeyDown, what, held), key(input.DispatchKeyEventTypeKeyUp, what, held)), nil
@@ -136,7 +140,7 @@ index b59389a..7dfba93 100644
  	case verb == "wheel" && len(points) == 2:
  		return wheel(points[0], points[1], held), nil
  	}
-@@ -122,15 +167,27 @@ func steps(actions ...action) action {
+@@ -122,15 +171,27 @@ func steps(actions ...action) action {
  
  // drag presses the button at the first point and releases it at the last.
  func drag(points []point, held chromedp.Modifier) action {
@@ -170,7 +174,7 @@ index b59389a..7dfba93 100644
  }
  
  func mouse(kind input.DispatchMouseEventType, at point, held chromedp.Modifier, down bool) action {
-@@ -147,10 +204,10 @@ func mouse(kind input.DispatchMouseEventType, at point, held chromedp.Modifier,
+@@ -147,10 +208,10 @@ func mouse(kind input.DispatchMouseEventType, at point, held chromedp.Modifier,
  	return send(params)
  }
  
@@ -183,7 +187,16 @@ index b59389a..7dfba93 100644
  	}
  	release := press
  	release.Type, release.Buttons = input.DispatchMouseEventTypeMouseReleased, 0
-@@ -240,6 +297,12 @@ func readOutcome(document string) (outcome, error) {
+@@ -184,7 +245,7 @@ func send(params input.DispatchMouseEventParams) action {
+ 
+ // codes are the places of keys that aren't letters, by which the React app
+ // knows some.
+-var codes = map[string]string{" ": "Space", "=": "Equal", "-": "Minus", "0": "Digit0", "[": "BracketLeft", "]": "BracketRight"}
++var codes = map[string]string{" ": "Space", "=": "Equal", "-": "Minus", "0": "Digit0", "[": "BracketLeft", "]": "BracketRight", "'": "Quote"}
+ 
+ func key(kind input.DispatchKeyEventType, name string, held chromedp.Modifier) action {
+ 	params := input.DispatchKeyEventParams{Type: kind, Key: name, Modifiers: int64(held)}
+@@ -240,6 +301,12 @@ func readOutcome(document string) (outcome, error) {
  	state := saved.AppState
  	o.Tool, o.Locked = state.ActiveTool.Type, state.ActiveTool.Locked
  	o.Scroll, o.Zoom = point{state.ScrollX, state.ScrollY}, state.Zoom.Value
@@ -196,7 +209,7 @@ index b59389a..7dfba93 100644
  	for i, e := range saved.Elements {
  		if id, _ := e["id"].(string); state.SelectedElementIds[id] {
  			o.Selected = append(o.Selected, i)
-@@ -247,7 +310,109 @@ func readOutcome(document string) (outcome, error) {
+@@ -247,7 +314,124 @@ func readOutcome(document string) (outcome, error) {
  		for _, field := range arbitrary {
  			delete(e, field)
  		}
@@ -258,7 +271,7 @@ index b59389a..7dfba93 100644
 +}
 +
 +// settings are in the menu of the canvas.
-+var settings = map[string]bool{"arrowBinding": true, "midpointSnapping": true}
++var settings = map[string]bool{"arrowBinding": true, "midpointSnapping": true, "unlockAllElements": true}
 +
 +// chooseSetting opens the menu of the canvas at an empty place, and picks one.
 +func chooseSetting(name string) action {
@@ -272,6 +285,21 @@ index b59389a..7dfba93 100644
 +		run(fmt.Sprintf("document.querySelector('[data-testid=%q]').click()", name)))
 +}
 +
++// chooseBoxSelection picks what a selection box takes, in the preferences of
++// the main menu: "contain" or "overlap".
++func chooseBoxSelection(mode string) action {
++	run := func(script string) action {
++		return chromedp.Func(func(ctx context.Context, _ *chromedp.Target) error {
++			return chromedp.Do(ctx, chromedp.Evaluate[chromedp.Void](script), chromedp.Sleep(5*frame))
++		})
++	}
++	menu := run(`document.querySelector("[data-testid=main-menu-trigger]").click()`)
++	return steps(menu,
++		run(`[...document.querySelectorAll("[role=menuitem], .dropdown-menu-item")].find((el) => el.textContent.includes("Preferences")).click()`),
++		run(fmt.Sprintf("[...document.querySelectorAll('input[name=boxSelectionMode]')][%d].click()", map[string]int{"contain": 0, "overlap": 1}[mode])),
++		menu)
++}
++
 +// heads are the names of the arrowheads in the picker.
 +var heads = map[string]string{
 +	"none": "None", "arrow": "Arrow", "triangle": "Triangle", "triangle_outline": "Triangle (outline)",
@@ -282,7 +310,7 @@ index b59389a..7dfba93 100644
 +
 +// labels are of the buttons of the panel that have no data-testid.
 +var labels = map[string]string{
-+	"break-polygon": "Break polygon",
++	"break-polygon": "Break polygon", "sloppiness-architect": "Architect",
 +	"align-left":    "Align left", "align-center-x": "Center horizontally", "align-right": "Align right",
 +	"align-top": "Align top", "align-center-y": "Center vertically", "align-bottom": "Align bottom",
 +	"distribute-x": "Distribute horizontally", "distribute-y": "Distribute vertically",

@@ -93,9 +93,17 @@ func (a *App) mainMenu() {
 		ctrl, alt = "Cmd+", "Option+"
 	}
 	ui.Show(func() bool { return a.menu.Get() == mainMenu }, func() {
-		const lines = 7
+		const lines = 11
 		const below = 8 + lines*itemStep + 8
 		const background = below + 4 + themeRow
+		// what a selection box selects: what it holds, or also what it touches
+		boxes := func(label string, touching bool) item {
+			return item{"", say("labels.boxSelectionMode") + ": " + say(label), "", func() {
+				if a.editor.Touching() != touching {
+					a.do((*editor.Editor).ToggleTouching)
+				}
+			}, func() bool { return a.editor.Touching() == touching }}
+		}
 		ui.Box().Style(islandLook, s.Left(16), s.Top(menuTop), s.Width(menuWidth), s.Height(background+70)).Children(func() {
 			a.items(
 				item{"open", say("buttons.load"), ctrl + "O", a.open, nil},
@@ -106,6 +114,10 @@ func (a *App) mainMenu() {
 				item{"", say("buttons.objectsSnapMode"), alt + "S", func() { a.do((*editor.Editor).ToggleSnapping) }, a.editor.Snapping},
 				item{"", say("labels.arrowBinding"), "", func() { a.do((*editor.Editor).ToggleBinding) }, a.editor.Binding},
 				item{"", say("labels.midpointSnapping"), "", func() { a.do((*editor.Editor).ToggleMidpoints) }, a.editor.Midpoints},
+				item{"", say("labels.toggleGrid"), ctrl + "'", func() { a.do((*editor.Editor).ToggleGrid) }, func() bool { return a.editor.Grid().On }},
+				boxes("labels.boxSelectionContain", false),
+				boxes("labels.boxSelectionOverlap", true),
+				item{"locked", say("labels.elementLock.unlockAll"), "", a.act((*editor.Editor).UnlockAll), nil},
 			)
 			ui.Box().Style(at(8, below-6, menuWidth-16, 1), s.Background(hoverFill))
 			a.themes(below+2, "Shift+"+alt+"D")

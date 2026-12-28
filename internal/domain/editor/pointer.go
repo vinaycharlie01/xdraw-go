@@ -33,6 +33,7 @@ func (e *Editor) Down(at geom.Point, m Modifiers, middle bool) {
 	e.Written(false)
 	e.guide(nil)
 	p := e.view.Scene(at)
+	e.pressedSelected = e.tools.Active.Type == tool.Selection && e.selectedAt(p)
 	switch {
 	case middle || e.Panning():
 		e.gesture = e.pan(at)
@@ -43,7 +44,7 @@ func (e *Editor) Down(at geom.Point, m Modifiers, middle bool) {
 		case tool.Selection:
 			e.gesture = e.selecting(at, p, m)
 		case tool.Rectangle, tool.Diamond, tool.Ellipse, tool.StickyNote, tool.Frame:
-			e.gesture = e.shaping(p, element.Type(t))
+			e.gesture = e.shaping(p, element.Type(t), m)
 		case tool.Line, tool.Arrow:
 			e.gesture = e.lining(p, element.Type(t), m)
 		case tool.Freedraw:
@@ -64,6 +65,16 @@ func (e *Editor) Down(at geom.Point, m Modifiers, middle bool) {
 // Move moves the pointer, pressed or not.
 func (e *Editor) Move(at geom.Point, m Modifiers) {
 	e.at, e.held, e.stirred = at, m, true
+	if e.Pressed() {
+		e.forgetLocked()
+	}
+	if !e.busy() {
+		var frame *element.Element
+		if fillsFrames(e.tools.Active.Type) && !e.Panning() {
+			frame = e.frameAt(e.view.Scene(at))
+		}
+		e.aimAt(frame)
+	}
 	switch {
 	case e.gesture.move != nil:
 		e.gesture.move(at, m)
@@ -107,6 +118,10 @@ func (e *Editor) Hold(m Modifiers) {
 func (e *Editor) Up(at geom.Point, m Modifiers) {
 	e.at, e.held = at, m
 	g, bent := e.gesture, e.bent
+	if e.Pressed() && !e.Panning() {
+		e.clickLocked(at)
+	}
+	e.target = ""
 	e.gesture, e.bent, e.dragging = gesture{}, false, false
 	if g.up != nil {
 		g.up(at, m)
@@ -169,12 +184,13 @@ func (e *Editor) newShape(t element.Type, p geom.Point) *element.Element {
 	return el
 }
 
-func (e *Editor) shaping(from geom.Point, t element.Type) gesture {
+func (e *Editor) shaping(pressed geom.Point, t element.Type, m Modifiers) gesture {
+	from := e.onGrid(pressed, m)
 	el := e.newShape(t, from)
 	e.place(el)
 	start, dragged := e.guiding.origin, setOf(el)
 	move := func(at geom.Point, m Modifiers) {
-		p := e.view.Scene(at)
+		p := e.onGrid(e.view.Scene(at), m)
 		if e.snaps(m) {
 			p = p.Translate(e.references(dragged).Pull([]geom.Point{p.Translate(start)}, e.snapDistance()))
 		}
@@ -199,21 +215,26 @@ func (e *Editor) shaping(from geom.Point, t element.Type) gesture {
 			return
 		}
 		x, y = x+start[0], y+start[1]
+		if t == element.Frame {
+			e.framing = el.ID
+		}
 		e.changeOne(el.ID, func(el *element.Element) { el.X, el.Y, el.Width, el.Height = x, y, w, h })
 		e.guideBox(element.Bounds{x, y, x + w, y + h}, dragged, e.snaps(m))
 	}
-	return gesture{heeds: true, move: move, up: func(geom.Point, Modifiers) {
+	return gesture{heeds: true, move: move, up: func(_ geom.Point, m Modifiers) {
 		drawn := e.find(el.ID)
 		if drawn == nil {
 			return
 		}
+		e.framing = ""
 		if drawn.Width == 0 && drawn.Height == 0 {
 			if t != element.StickyNote {
 				e.remove(setOf(drawn))
 				return
 			}
+			corner := e.onGrid(geom.Point{pressed[0] - stickySize/2, pressed[1] - stickySize/2}, m)
 			e.changeOne(el.ID, func(el *element.Element) {
-				el.X, el.Y, el.Width, el.Height = el.X-stickySize/2, el.Y-stickySize/2, stickySize, stickySize
+				el.X, el.Y, el.Width, el.Height = corner[0], corner[1], stickySize, stickySize
 			})
 		}
 		if t == element.StickyNote {
@@ -288,7 +309,8 @@ type line struct {
 	id    string
 	loose bool // the last point follows the pointer
 	pull  *pull
-	bent  bool // it was dragged at first, but not far enough
+	bent  bool       // it was dragged at first, but not far enough
+	at    geom.Point // where the pointer was last
 }
 
 // committed is the last point that was clicked.
@@ -300,7 +322,8 @@ func (l *line) committed(el *element.Element) geom.Point {
 	return el.Points[last]
 }
 
-func (e *Editor) lining(from geom.Point, t element.Type, m Modifiers) gesture {
+func (e *Editor) lining(pressed geom.Point, t element.Type, m Modifiers) gesture {
+	from := e.onGrid(pressed, m)
 	el := e.newElement(t, from)
 	el.Points = []geom.Point{{}, {}}
 	if t == element.Arrow {
@@ -310,18 +333,19 @@ func (e *Editor) lining(from geom.Point, t element.Type, m Modifiers) gesture {
 	}
 	e.place(el)
 	e.selectOnly(setOf(el))
-	id, start := el.ID, e.view.Pixel(from)
+	id, start := el.ID, e.view.Pixel(pressed)
 	drawn := &pull{drawn: true, inside: m.Alt, from: &from}
 	if t == element.Arrow {
 		drawn.enclosing = e.enclosing(from, nil)
-		e.attach(id, startEnd, from, from, e.keysOf(m), &pull{drawn: true, enclosing: drawn.enclosing})
-		e.hover(from)
+		e.attach(id, startEnd, from, pressed, e.keysOf(m), &pull{drawn: true, enclosing: drawn.enclosing})
+		e.hover(pressed)
 		if b := e.find(id).StartBinding; b != nil && b.Mode == inside && el.Elbowed {
 			e.suggest(e.find(b.ElementID), from, false)
 		}
 	}
 	move := func(at geom.Point, m Modifiers) {
-		to := e.view.Scene(at)
+		to := e.onGrid(e.view.Scene(at), m)
+		pointer := to
 		if m.Shift && !e.find(id).IsElbowArrow() {
 			pivot := from
 			if el := e.find(id); el != nil {
@@ -330,7 +354,7 @@ func (e *Editor) lining(from geom.Point, t element.Type, m Modifiers) gesture {
 			to = locked(pivot, to)
 		}
 		if t == element.Arrow {
-			e.pullEnd(id, endEnd, to, e.view.Scene(at), e.keysOf(m), drawn)
+			e.pullEnd(id, endEnd, to, pointer, e.keysOf(m), drawn)
 			return
 		}
 		e.changeOne(id, func(el *element.Element) {
@@ -394,6 +418,7 @@ func lockedNear(from, to geom.Point, had float64) geom.Point {
 // aim moves the loose end of the line.
 func (e *Editor) aim(p geom.Point, m Modifiers) {
 	l := e.line
+	l.at = p
 	if e.find(l.id).Type == element.Arrow {
 		e.aimArrow(p, m)
 		return
@@ -412,6 +437,10 @@ func (e *Editor) aim(p geom.Point, m Modifiers) {
 				return
 			}
 		}
+		if l.loose || len(fixed) == 1 { // it gets on the grid when it moves on
+			q := e.onGrid(p, m)
+			next = geom.Point{q[0] - el.X, q[1] - el.Y}
+		}
 		if m.Shift {
 			next = locked(fixed[len(fixed)-1], next)
 		}
@@ -423,7 +452,10 @@ func (e *Editor) aim(p geom.Point, m Modifiers) {
 // aimArrow is aim for an arrow, of which both ends may be bound.
 func (e *Editor) aimArrow(p geom.Point, m Modifiers) {
 	l, all := e.line, e.byID()
-	el := all[l.id]
+	el, raw := all[l.id], p
+	if l.loose || len(el.Points) == 1 || el.Elbowed { // it gets on the grid when it moves on
+		p = e.onGrid(p, m)
+	}
 	if el.Elbowed && len(el.Points) > 1 {
 		if m.Shift {
 			i := len(el.Points) - 1
@@ -438,7 +470,7 @@ func (e *Editor) aimArrow(p geom.Point, m Modifiers) {
 	}
 	pivot := el.Points[fixed-1]
 	next := onLine(all, el, p)
-	if geom.Distance(next, pivot) < confirm && (!l.loose || fixed > 1) {
+	if geom.Distance(onLine(all, el, raw), pivot) < confirm && (!l.loose || fixed > 1) {
 		l.loose = false
 		e.changeOne(l.id, func(el *element.Element) { setPoints(el, el.Points[:fixed:fixed]) })
 		return
@@ -468,7 +500,7 @@ func (l *line) ends(e *Editor, p geom.Point, m Modifiers) bool {
 	if !e.attaches(m) || el.Type != element.Arrow || len(el.Points) < 2 {
 		return false
 	}
-	holds := e.holds(all, el, endEnd, onCanvas(all, el, el.Points[len(el.Points)-1]), p, keys{anywhere: !e.midpoints}, l.pull)
+	holds := e.holds(all, el, endEnd, onCanvas(all, el, el.Points[len(el.Points)-1]), p, keys{anywhere: !e.midpoints || e.grid.On}, l.pull)
 	from, to := holds[startEnd], holds[endEnd]
 	if to.to == nil {
 		return false
@@ -481,7 +513,7 @@ func (l *line) ends(e *Editor, p geom.Point, m Modifiers) bool {
 
 // dropEnd ends an arrow being drawn at a place.
 func (e *Editor) dropEnd(id string, p geom.Point, m Modifiers, d *pull) {
-	to := p
+	to := e.onGrid(p, m)
 	if all := e.byID(); m.Shift && !all[id].Elbowed {
 		el := all[id]
 		to = onCanvas(all, el, el.Points[len(el.Points)-1])
@@ -490,7 +522,9 @@ func (e *Editor) dropEnd(id string, p geom.Point, m Modifiers, d *pull) {
 }
 
 func (e *Editor) clickLine(p geom.Point, m Modifiers) gesture {
-	e.aim(p, m)
+	if !e.grid.On || !e.line.loose || e.line.at != p { // else it would get on the grid without moving on
+		e.aim(p, m)
+	}
 	l, el := e.line, e.find(e.line.id)
 	if el.Type == element.Line && len(el.Points) > 2 && element.IsLoop(el.Points, e.view.Zoom) {
 		e.finishLine(true)
@@ -536,7 +570,7 @@ func (e *Editor) finishLine(keepEnd bool) {
 		all := e.byID()
 		if el := all[l.id]; el.EndBinding != nil && len(el.Points) > 1 {
 			at := onCanvas(all, el, el.Points[len(el.Points)-1])
-			e.attach(l.id, endEnd, at, at, keys{anywhere: !e.midpoints}, l.pull)
+			e.attach(l.id, endEnd, at, at, keys{anywhere: !e.midpoints || e.grid.On}, l.pull)
 		}
 	}
 	e.finish(l.id)
