@@ -48,9 +48,10 @@ func outline(m element.Map, el *element.Element) shape {
 	}
 	s := shape{center: m.Center(el), angle: el.Angle, closed: true}
 	if el.Type == element.Rect || el.Type == element.Diamond || el.Type == element.Ellipse {
-		// drawn without jitter, which leaves the outline
+		// drawn without jitter, which leaves the outline, and dashed, as solid
+		// lines are drawn twice: then what is near a round corner is not inside
 		plain := *el
-		plain.Roughness, plain.BackgroundColor, plain.StrokeStyle = 0, "transparent", element.StrokeSolid
+		plain.Roughness, plain.BackgroundColor, plain.StrokeStyle = 0, "transparent", element.StrokeDashed
 		if sketch, err := plain.Shape(element.DefaultLook()); err == nil && len(sketch.Drawables) > 0 {
 			for _, points := range flatten(sketch.Drawables[0]) {
 				for i := range points[1:] {

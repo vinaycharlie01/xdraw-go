@@ -45,30 +45,37 @@ type Editor struct {
 	now     content
 	history history
 
-	gesture   gesture    // nil unless the button is down
-	at        geom.Point // where the pointer is, and
-	held      Modifiers  // what is held with it
-	stirred   bool       // the pointer moved since it was pressed
-	line      *line      // being drawn click by click
-	space     bool
-	box       *element.Bounds
-	near      *Attachment // what the arrow being drawn or bent would be attached to
-	bent      bool        // an arrow, by the pressed pointer
-	dragging  bool        // what is selected, by the pressed pointer
-	erasing   erasing
-	picking   picking
-	writing   *writing
-	style     Style
-	arrowType ArrowType            // of new arrows
-	heads     [2]element.Arrowhead // of new arrows, "" for none
-	snapping  bool
-	binding   bool // arrows are attached to what they end at
-	midpoints bool // and snap to the middles of its sides
-	guiding   guiding
-	document  document
-	revision  int
-	stepping  bool   // several changes are one step
-	highest   string // the largest index given so far
+	gesture  gesture    // nil unless the button is down
+	at       geom.Point // where the pointer is, and
+	held     Modifiers  // what is held with it
+	stirred  bool       // the pointer moved since it was pressed
+	line     *line      // being drawn click by click
+	space    bool
+	box      *element.Bounds
+	near     *Attachment // what the arrow being drawn or bent would be attached to
+	bent     bool        // an arrow, by the pressed pointer
+	dragging bool        // what is selected, by the pressed pointer
+	target   string      // the frame that it would go into
+	framing  string      // the frame that is being drawn
+	// the pointer was pressed on something selected that isn't locked
+	pressedSelected bool
+	erasing         erasing
+	picking         picking
+	writing         *writing
+	style           Style
+	arrowType       ArrowType            // of new arrows
+	heads           [2]element.Arrowhead // of new arrows, "" for none
+	snapping        bool
+	grid            Grid
+	touching        bool // a box selects what it touches
+	binding         bool // arrows are attached to what they end at
+	midpoints       bool // and snap to the middles of its sides
+	guiding         guiding
+	document        document
+	look            look // that was copied, for other elements
+	revision        int
+	stepping        bool   // several changes are one step
+	highest         string // the largest index given so far
 }
 
 // content is the part of an editor that can be undone. The elements and the
@@ -76,7 +83,10 @@ type Editor struct {
 type content struct {
 	elements []*element.Element // bottom to top
 	selected map[string]bool
-	edited   string // the line whose points are edited, or ""
+	edited   string          // the line whose points are edited, or ""
+	entered  string          // the group whose elements are selected one by one, or ""
+	locked   string          // the locked element or group that was clicked, or ""
+	together map[string]bool // the groups that only are some while they are locked
 }
 
 // gesture is what a pressed pointer does. The first call is for the press.
@@ -93,7 +103,7 @@ func New(source Source, measurer text.Measurer) *Editor {
 		source: source, measurer: measurer, tools: tool.NewState(), view: View{Zoom: 1},
 		background: drawing.DefaultBackground, style: defaultStyle(), arrowType: Round,
 		heads:   [2]element.Arrowhead{endEnd: element.HeadArrow},
-		binding: true, midpoints: true,
+		binding: true, midpoints: true, grid: defaultGrid(),
 		document: document{raw: map[string]map[string]json.RawMessage{}},
 	}
 }
@@ -273,6 +283,10 @@ func setOf(elements ...*element.Element) map[string]bool {
 }
 
 func (e *Editor) selectOnly(ids map[string]bool) {
+	if len(ids) == 0 && e.now.entered != "" {
+		e.now.entered = ""
+		e.revision++
+	}
 	if len(ids) == len(e.now.selected) {
 		same := true
 		for id := range ids {
@@ -294,8 +308,10 @@ func (e *Editor) use(next tool.State) {
 	before := e.tools
 	e.tools = next
 	e.unguide()
+	e.target, e.framing = "", ""
 	if before.Active.Type != next.Active.Type {
 		if next.Active.Type != tool.Selection {
+			e.forgetLocked()
 			e.leavePoints()
 			e.selectOnly(nil)
 		}
@@ -384,6 +400,14 @@ func (e *Editor) Press(key string, m Modifiers) bool {
 	if e.writing != nil {
 		return false
 	}
+	if m.Alt && (key == "h" || key == "v") && len(e.units()) > 2 {
+		e.Distribute(map[string]Axis{"h": Across, "v": Down}[key])
+		return true
+	}
+	if axis, ok := map[string]Axis{"h": Across, "v": Down}[key]; ok && m.Shift && e.CanFlip() {
+		e.Flip(axis)
+		return true
+	}
 	was := e.tools.Active.Type
 	next, ok := e.tools.Press(tool.Key{Name: key, Shift: m.Shift, Other: m.Alt})
 	if ok && was == tool.Arrow && next.Active.Type == tool.Arrow && next.Active.Locked == e.tools.Active.Locked {
@@ -391,13 +415,30 @@ func (e *Editor) Press(key string, m Modifiers) bool {
 	}
 	e.use(next)
 	if key == "Escape" {
-		e.selectOnly(nil)
+		e.forgetLocked()
+		if e.now.entered != "" {
+			e.leave()
+		} else {
+			e.selectOnly(nil)
+		}
 		e.capture()
 	}
 	return ok || key == "Escape"
 }
 
 func (e *Editor) pressCtrl(key string, m Modifiers) bool {
+	if m.Alt && (key == "c" || key == "v") {
+		if key == "c" {
+			e.CopyStyles()
+		} else {
+			e.PasteStyles()
+		}
+		return true
+	}
+	if edge, ok := edges[key]; ok && m.Shift && len(e.units()) > 1 {
+		e.Align(edge.axis, edge.to)
+		return true
+	}
 	switch key {
 	case "Enter":
 		if !e.CanEditPoints() {
@@ -414,6 +455,13 @@ func (e *Editor) pressCtrl(key string, m Modifiers) bool {
 		e.redo()
 	case "a":
 		e.selectAll()
+	case "'", "\"":
+		e.ToggleGrid()
+	case "l":
+		if !m.Shift || !e.CanLock() {
+			return false
+		}
+		e.ToggleElementLock()
 	case "=", "+":
 		e.zoomTo(e.view.Zoom+zoomStep, e.middle())
 	case "-", "_":
@@ -466,7 +514,10 @@ func (e *Editor) nudge(key string, m Modifiers) bool {
 		return false
 	}
 	by := float64(step)
-	if m.Shift {
+	switch {
+	case e.grid.On && !m.Shift:
+		by = e.grid.Size
+	case m.Shift && !e.grid.On:
 		by = shiftStep
 	}
 	// arrows stay with what they are bound to, unless that moves too
@@ -513,8 +564,12 @@ func (e *Editor) deleteSelected() {
 			freed[el.ID] = true
 		}
 	}
+	group := e.now.entered
 	e.remove(ids)
 	e.selectOnly(freed)
+	if group != "" && len(freed) == 0 {
+		e.afterDeleting(group)
+	}
 	e.capture()
 }
 
@@ -528,6 +583,7 @@ func (e *Editor) selectAll() {
 			ids[el.ID] = true
 		}
 	}
+	e.now.entered = ""
 	e.selectOnly(ids)
 	e.capture()
 }

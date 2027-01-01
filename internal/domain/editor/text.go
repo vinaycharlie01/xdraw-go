@@ -94,8 +94,12 @@ func (e *Editor) Write(at geom.Point) {
 
 func (e *Editor) writeNew(p geom.Point) {
 	el := e.newText(p)
+	if e.grid.On { // it starts in the corner of the square
+		el.X, el.Y = math.Floor(p[0]/e.grid.Size)*e.grid.Size, math.Floor(p[1]/e.grid.Size)*e.grid.Size
+	}
 	e.place(el)
 	e.selectOnly(nil)
+	e.now.entered = ""
 	e.writing = &writing{id: el.ID}
 }
 
@@ -164,6 +168,7 @@ func holdsText(el *element.Element) bool {
 
 // writeIn starts typing in a text, or the label of a shape.
 func (e *Editor) writeIn(el *element.Element) {
+	e.now.entered = ""
 	if el.Type == element.Text {
 		e.writing = &writing{id: el.ID}
 		return
@@ -515,12 +520,24 @@ func (e *Editor) placeLabel(shape, label *element.Element) {
 }
 
 // DoubleClick starts typing, in the text or shape at a place or in a new text.
-// On a selected line it starts editing the points, and on an arrow with Ctrl.
+// On a selected line it starts editing the points, and on an arrow with Ctrl. In
+// a selected group it selects one element, or one group in it, instead.
 func (e *Editor) DoubleClick(at geom.Point, m Modifiers) {
 	if e.startsPoints(m) {
 		return
 	}
+	if e.tools.Active.Type == tool.Selection && !e.busy() && e.writing == nil {
+		if hit := e.top(e.view.Scene(at)); hit != nil && slices.Contains(e.SelectedGroups(), e.groupOf(hit)) {
+			e.enterGroup(e.groupOf(hit), hit)
+			e.capture()
+			return
+		}
+	}
 	if e.tools.Active.Type == tool.Selection && !e.releaseSegment(e.view.Scene(at)) {
+		if m.Ctrl && !e.busy() && e.writing == nil { // not in a shape
+			e.writeNew(e.view.Scene(at))
+			return
+		}
 		e.Write(at)
 		e.rewrite()
 	}

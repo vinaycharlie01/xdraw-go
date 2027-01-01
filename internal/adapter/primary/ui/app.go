@@ -58,6 +58,8 @@ type App struct {
 	menu    *ui.Signal[string] // the open menu, or ""
 	theme   *ui.Signal[string] // the chosen one
 	more    *ui.Signal[bool]   // all arrowheads show in their picker
+	notice  string             // the message that goes away again
+	noticed int                // counts those
 	message *ui.Signal[string]
 	image   *imaging
 	cursor  *ui.Signal[s.CursorShape]
@@ -253,6 +255,7 @@ func (a *App) View() {
 				}
 			})
 		a.typing()
+		a.unlocking()
 		a.toolbar()
 		a.panel()
 		a.footer()
@@ -360,7 +363,7 @@ func (a *App) key(k ui.KeyEvent) bool {
 	if name == "" {
 		return false
 	}
-	if name == "Escape" && (a.menu.Peek() != "" || a.message.Peek() != "") {
+	if name == "Escape" && (a.menu.Peek() != "" || a.message.Peek() != "" && a.message.Peek() != a.notice) {
 		a.menu.Set("")
 		a.message.Set("")
 		return true
@@ -380,6 +383,12 @@ func (a *App) key(k ui.KeyEvent) bool {
 
 // command handles the keys that reach outside of the drawing.
 func (a *App) command(name string, m editor.Modifiers) bool {
+	if m.Alt && (name == "c" || name == "v") {
+		if name == "c" {
+			a.notify(a.Texts.Text("toast.copyStyles"))
+		}
+		return false // the editor keeps the styles
+	}
 	board := a.context.Clipboard()
 	switch {
 	case name == "o" && !m.Shift:

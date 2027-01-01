@@ -178,11 +178,16 @@ func (w *window) label(t *testing.T, name string) string {
 // panel are the labels of the buttons of the panel, by their names in the cases.
 var panel = map[string]string{
 	"sharp-arrow": "Sharp arrow", "round-arrow": "Curved arrow", "elbow-arrow": "Elbow arrow", "strokeWidth-bold": "Extra bold", "fontSize-large": "Large",
-	"break-polygon": "Break polygon", "color-top-pick-#ffc9c9": "Background #ffc9c9", "color-top-pick-#b2f2bb": "Background #b2f2bb", "color-top-pick-transparent": "Background transparent",
+	"align-left": "Align left", "align-center-x": "Center horizontally", "align-right": "Align right", "distribute-x": "Distribute horizontally",
+	"align-top": "Align top", "align-center-y": "Center vertically", "align-bottom": "Align bottom", "distribute-y": "Distribute vertically",
+	"break-polygon": "Break polygon", "sloppiness-architect": "Architect", "color-top-pick-#ffc9c9": "Background #ffc9c9", "color-top-pick-#b2f2bb": "Background #b2f2bb", "color-top-pick-transparent": "Background transparent",
 }
 
 // settings are the labels of what is in the menu, by their names in the cases.
-var settings = map[string]string{"arrowBinding": "Arrow binding", "midpointSnapping": "Snap to midpoints"}
+var settings = map[string]string{
+	"arrowBinding": "Arrow binding", "midpointSnapping": "Snap to midpoints",
+	"boxSelection-contain": "Select on: Wrap", "boxSelection-overlap": "Select on: Overlap", "unlockAllElements": "Unlock all",
+}
 
 // chooseHead opens the picker of an end, picks an arrowhead and closes it.
 func (w *window) chooseHead(t *testing.T, end string, head element.Arrowhead) {
@@ -203,6 +208,19 @@ func (w *window) chooseHead(t *testing.T, end string, head element.Arrowhead) {
 	}
 	click(w.app.Texts.Text("labels.arrowhead_" + allHeads[i].label))
 	click(end)
+}
+
+// click clicks what has a label. The end of the panel has to be scrolled to.
+func (w *window) click(t *testing.T, label string) {
+	t.Helper()
+	if w.Click(label) == nil {
+		return
+	}
+	w.app.scrolled.ScrollTo(0, w.app.scrolled.MaxY())
+	w.Frame()
+	if err := w.Click(label); err != nil {
+		t.Fatal(err)
+	}
 }
 
 // play does a step with the mouse or keyboard.
@@ -250,6 +268,9 @@ func (w *window) play(t *testing.T, step string) {
 		}
 		if name, ok := settings[s.What]; ok {
 			for _, label := range []string{"Menu", name, "Menu"} {
+				if label == "Menu" && w.app.menu.Peek() == "" && s.What == "unlockAllElements" && !w.app.editor.CanUnlockAll() {
+					break // it closed the menu
+				}
 				if err := w.Click(label); err != nil {
 					t.Fatal(err)
 				}
@@ -261,9 +282,7 @@ func (w *window) play(t *testing.T, step string) {
 		if !ok {
 			t.Fatalf("no button %q", s.What)
 		}
-		if err := w.Click(name); err != nil {
-			t.Fatal(err)
-		}
+		w.click(t, name)
 	case "key":
 		key, ok := keys[s.What]
 		if !ok {
@@ -386,6 +405,13 @@ func TestLook(t *testing.T) {
 			"click text", "tap 320,560", "type Text in Go\\nsecond line", "key Escape", "ctrl a", "ctrl g",
 		}},
 		{"arrow", arrow},
+		{"grid", []string{"ctrl '", "key r", "drag 400,300 500,350 600,420"}},
+		{"grid zoomed out", []string{"ctrl '", "ctrl -", "ctrl -", "ctrl -", "ctrl -", "ctrl -", "ctrl -"}},
+		{"grid zoomed in", []string{"ctrl '", "ctrl =", "ctrl =", "ctrl =", "ctrl =", "ctrl =", "wheel 640,400 13,17"}},
+		{"locked", []string{"key r", "drag 400,300 500,350 600,420", "ctrl+shift l"}},
+		{"locked selected", []string{"key r", "drag 400,300 500,350 600,420", "ctrl+shift l", "ctrl a"}},
+		{"target", []string{"key f", "drag 500,200 600,300 800,500", "key r", "choose color-top-pick-#ffc9c9", "drag 300,200 350,230 400,260", "press 350,230 500,250 580,300"}},
+		{"enclosed", []string{"key r", "drag 300,200 350,230 400,260", "key r", "drag 450,200 500,230 550,260", "key f", "press 250,150 500,300 600,350"}},
 		{"typing", []string{"click text", "tap 320,360", "type Hello there"}},
 		{"line", []string{"key l", "tap 300,200", "move 400,300", "tap 400,300", "move 500,250", "tap 500,250", "key Escape"}},
 		{"points", append(crooked, "ctrl Enter")},
@@ -449,6 +475,8 @@ func TestLook(t *testing.T) {
 		{"picker", []string{"key r"}, []string{"Stroke"}},
 		{"guides", []string{"key r", "drag 300,250 350,300 400,330", "key r", "drag 600,500 650,530 720,560", "alt s", "press 660,530 640,520 463,363"}, nil},
 		{"menu", nil, []string{"Menu"}},
+		{"grid", []string{"ctrl '", "key r", "drag 400,300 500,350 600,420", "ctrl+shift l"}, nil},
+		{"target", []string{"key f", "drag 500,200 600,300 800,500", "key r", "drag 300,200 350,230 400,260", "press 300,230 500,250 580,300"}, nil},
 		{"more", nil, []string{"More tools"}},
 	} {
 		t.Run("dark "+tt.name, func(t *testing.T) {
@@ -639,6 +667,8 @@ func TestActions(t *testing.T) {
 			return fmt.Sprint(len(all), all[len(all)-1].X, all[len(all)-1].Y), "2 800 540"
 		}},
 		{"cut and paste", drawn, nil, nil, []string{"ctrl x", "move 900,600", "ctrl v"}, func(w *window) (any, any) { return len(w.app.editor.Elements()), 1 }},
+		{"copy styles", drawn, nil, nil, []string{"ctrl+alt c"}, func(w *window) (any, any) { return w.app.message.Peek(), "Copied styles." }},
+		{"copy styles and deselect", drawn, nil, nil, []string{"ctrl+alt c", "key Escape"}, func(w *window) (any, any) { return len(w.app.editor.Selection()), 0 }},
 		{"snap to objects", nil, nil, []string{"Menu", "Snap to objects"}, nil, func(w *window) (any, any) { return w.app.editor.Snapping(), true }},
 		{"snap to objects and back", nil, nil, []string{"Menu", "Snap to objects", "Snap to objects"}, nil, func(w *window) (any, any) { return w.app.editor.Snapping(), false }},
 		{"arrow binding", nil, nil, []string{"Menu", "Arrow binding"}, nil, func(w *window) (any, any) { return w.app.editor.Binding(), false }},
@@ -648,6 +678,16 @@ func TestActions(t *testing.T) {
 			w.app.Keep()
 			next := open(t, f, w.desk).app.editor
 			return next.Binding() || next.Midpoints(), false
+		}},
+		{"grid", nil, nil, []string{"Menu", "Toggle grid", "Menu"}, []string{"key r", "drag 303,207 414,269"}, func(w *window) (any, any) {
+			el := first(w.app.editor)
+			return [4]float64{el.X, el.Y, el.Width, el.Height}, [4]float64{300, 200, 120, 60}
+		}},
+		{"unlocks what was clicked", append(drawn, "ctrl+shift l"), nil, []string{"Unlock"}, nil, func(w *window) (any, any) { return first(w.app.editor).Locked, false }},
+		{"unlocks all", append(drawn, "ctrl+shift l", "key Escape"), nil, []string{"Menu", "Unlock all"}, nil, func(w *window) (any, any) { return first(w.app.editor).Locked, false }},
+		{"keeps what a box selects", nil, nil, []string{"Menu", "Select on: Overlap"}, nil, func(w *window) (any, any) {
+			w.app.Keep()
+			return open(t, f, w.desk).app.editor.Touching(), true
 		}},
 		{"keeps snapping", append(drawn, "alt s"), nil, nil, nil, func(w *window) (any, any) {
 			w.app.Keep()
@@ -665,9 +705,7 @@ func TestActions(t *testing.T) {
 				w.play(t, step)
 			}
 			for _, label := range tt.click {
-				if err := w.Click(label); err != nil {
-					t.Fatal(err)
-				}
+				w.click(t, label)
 				w.Frame()
 			}
 			for _, step := range tt.then {

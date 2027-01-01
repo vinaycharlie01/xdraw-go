@@ -78,8 +78,10 @@ func (e *Editor) Paste(what string, at geom.Point) {
 			e.document.files = map[string]drawing.File{}
 		}
 		maps.Copy(e.document.files, read.Files)
-		center := element.NewMap(read.Elements).CommonBounds(read.Elements).Center()
-		e.insertCopies(read.Elements, geom.Vector{p[0] - center[0], p[1] - center[1]})
+		box := element.NewMap(read.Elements).CommonBounds(read.Elements)
+		corner := e.onGrid(geom.Point{p[0] - (box[2]-box[0])/2, p[1] - (box[3]-box[1])/2}, Modifiers{})
+		e.now.entered = ""
+		e.insertCopies(read.Elements, geom.Vector{corner[0] - box[0], corner[1] - box[1]})
 		e.capture()
 		return
 	}

@@ -43,6 +43,7 @@ var (
 	checker    = s.RGBA(0, 0, 0, 20.0/255) // over the island
 	sliderFill = pair("#ccccff", "#504d7a")
 	sliderKnob = s.Hex("#3d3d3d")
+	lockInk    = s.Hex("#7a7a7a")
 	tipFill    = s.Hex("#232329")
 	tipInk     = s.Hex("#e3e3e8")
 
@@ -68,6 +69,9 @@ var (
 	attachColor    = pair("#6abdfc", "#68b6f0")
 	sideColor      = s.LightDark(s.RGBA(65, 65, 65, 0.5), s.RGBA(237, 237, 237, 0.8))
 	guideColor     = pair("#ff6b6b", "#ff9090")
+	targetColor    = converted("rgb(0, 118, 255)") // of the frame that something goes into
+	gridThin       = converted("#e5e5e5")
+	gridBold       = converted("#dddddd")
 	frameColor     = converted("#bbbbbb")
 	frameNameColor = pair("#999999", "#7a7a7a")
 	missingPicture = pair("#e7e7e7", "#2e2e2e")

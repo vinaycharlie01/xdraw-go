@@ -256,11 +256,11 @@ func (e *Editor) bending(from geom.Point, i int, insert bool) gesture {
 		now := e.byID()
 		el := now[was.ID]
 		if !m.Shift || was.Elbowed {
-			return p.Translate(off.Scale(-1))
+			return e.onGrid(p.Translate(off.Scale(-1)), m)
 		}
 		pivot := el.Points[ending.neighbour(el)]
 		first := geom.VectorFrom(was.Points[i], was.Points[ending.neighbour(was)])
-		return onCanvas(now, el, lockedNear(pivot, onLine(now, el, p), math.Atan2(first[1], first[0])))
+		return onCanvas(now, el, lockedNear(pivot, onLine(now, el, e.onGrid(p, m)), math.Atan2(first[1], first[0])))
 	}
 	return gesture{
 		heeds: true,
@@ -278,7 +278,7 @@ func (e *Editor) bending(from geom.Point, i int, insert bool) gesture {
 			if insert {
 				points = slices.Insert(points, i, geom.Point{})
 			}
-			p = p.Rotate(center, -was.Angle)
+			p = e.onGrid(p, m).Rotate(center, -was.Angle)
 			points[i] = geom.Point{p[0] - was.X, p[1] - was.Y}
 			if m.Shift && len(points) > 1 {
 				points[i] = locked(points[max(i-1, 1-min(i, 1))], points[i])
@@ -318,7 +318,7 @@ func (e *Editor) turning() gesture {
 		heeds: true,
 		move: func(at geom.Point, m Modifiers) {
 			e.dragging = true
-			p := e.view.Scene(at)
+			p := e.onGrid(e.view.Scene(at), m)
 			angle := 5*math.Pi/2 + math.Atan2(p[1]-center[1], p[0]-center[0])
 			if m.Shift {
 				angle += lockAngle / 2
@@ -385,13 +385,15 @@ func (e *Editor) resizing(from geom.Point, side Side) gesture {
 			off[i] = corner[i] - b.box[i+2]
 		}
 	}
+	turnedOff := geom.Vector(geom.Point(off).Rotate(geom.Point{}, b.angle))
 	return gesture{
 		heeds: true,
 		move: func(at geom.Point, m Modifiers) {
 			e.dragging = true
 			p := e.view.Scene(at)
-			p = p.Translate(e.snapSide(selected, side, geom.VectorFrom(p, from), m)).Rotate(center, -b.angle)
-			p = geom.Point{p[0] - off[0], p[1] - off[1]}
+			by := geom.VectorFrom(e.onGrid(p, m), e.onGrid(from, m))
+			p = e.onGrid(p.Translate(turnedOff.Scale(-1)), m)
+			p = p.Translate(e.snapSide(selected, side, by, m)).Rotate(center, -b.angle)
 			if len(selected) == 1 {
 				e.resizeOne(before, selected[0], b.box, p, side, m)
 			} else {
@@ -642,6 +644,22 @@ func (e *Editor) resizeAll(before element.Map, selected []*element.Element, box 
 	if keep {
 		scale = geom.Point{most, most}
 	}
+	e.scale(before, selected, scaling{anchor: anchor, scale: scale, flip: flip, most: most, keep: keep, center: m.Alt, side: side})
+}
+
+// scaling is what happens to several elements that are resized as one.
+type scaling struct {
+	anchor      geom.Point // stays where it is
+	scale, flip geom.Point // flip is -1 for what is mirrored
+	most        float64    // the larger scale
+	keep        bool       // the proportions, so that texts are scaled too
+	center      bool       // the anchor is in the middle
+	side        Side
+}
+
+// scale resizes and mirrors elements together.
+func (e *Editor) scale(before element.Map, selected []*element.Element, s scaling) {
+	anchor, scale, flip, most, keep := s.anchor, s.scale, s.flip, s.most, s.keep
 	for _, was := range selected {
 		if size := was.FontSize; size > 0 && size*most < 1 {
 			return
@@ -691,7 +709,7 @@ func (e *Editor) resizeAll(before element.Map, selected []*element.Element, box 
 		return true
 	})
 	for _, was := range selected {
-		fit := fitting{bottom: side.has("n") != (flip[1] < 0), center: m.Alt, base: was.BaseHeight * scale[1]}
+		fit := fitting{bottom: s.side.has("n") != (flip[1] < 0), center: s.center, base: was.BaseHeight * scale[1]}
 		if label := before.BoundText(was); label != nil {
 			fit.size = label.FontSize
 			if was.Type == element.StickyNote {

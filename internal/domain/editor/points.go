@@ -209,7 +209,7 @@ func (e *Editor) draggingPoints(pressed, from geom.Point, k knob, m Modifiers) g
 				if k.middle {
 					el := e.Edited()
 					e.pick([]int{i})
-					e.setLine(slices.Insert(slices.Clone(el.Points), i, onLine(e.byID(), el, p)))
+					e.setLine(slices.Insert(slices.Clone(el.Points), i, onLine(e.byID(), el, e.onGrid(p, m))))
 					return
 				}
 			}
@@ -220,10 +220,10 @@ func (e *Editor) draggingPoints(pressed, from geom.Point, k knob, m Modifiers) g
 				had := math.Atan2(way[1], way[0])
 				angle = &had
 			}
-			to := onLine(e.byID(), el, p.Translate(e.picking.off.Scale(-1)))
+			to := onLine(e.byID(), el, e.onGrid(p.Translate(e.picking.off.Scale(-1)), m))
 			lock := m.Shift && len(e.picking.points) == 1
 			if lock {
-				to = lockedNear(pivot, onLine(e.byID(), el, p), *angle)
+				to = lockedNear(pivot, onLine(e.byID(), el, e.onGrid(p, m)), *angle)
 			}
 			held := e.keysOf(m)
 			held.locked = lock
@@ -372,13 +372,13 @@ func (e *Editor) aimLoose(p geom.Point, m Modifiers) {
 		return
 	}
 	el, all := e.Edited(), e.byID()
-	to := onLine(all, el, p.Translate(e.picking.off.Scale(-1)))
+	to := onLine(all, el, e.onGrid(p.Translate(e.picking.off.Scale(-1)), m))
 	fixed := len(el.Points)
 	if e.picking.loose {
 		fixed--
 	}
 	if m.Shift {
-		to = locked(el.Points[fixed-1], onLine(all, el, p))
+		to = locked(el.Points[fixed-1], onLine(all, el, e.onGrid(p, m)))
 	}
 	e.endWith(append(slices.Clone(el.Points[:fixed]), to))
 	e.picking.loose = true

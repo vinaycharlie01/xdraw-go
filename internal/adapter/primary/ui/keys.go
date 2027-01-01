@@ -7,7 +7,7 @@ import "github.com/egoist/mygo/ui"
 var special = map[ui.Key]string{
 	ui.KeyEnter: "Enter", ui.KeyEscape: "Escape", ui.KeyBackspace: "Backspace", ui.KeyDelete: "Delete", ui.KeySpace: " ",
 	ui.KeyLeft: "ArrowLeft", ui.KeyRight: "ArrowRight", ui.KeyUp: "ArrowUp", ui.KeyDown: "ArrowDown",
-	ui.KeyMinus: "-", ui.KeyEqual: "=", ui.KeyBracketLeft: "[", ui.KeyBracketRight: "]",
+	ui.KeyMinus: "-", ui.KeyEqual: "=", ui.KeyBracketLeft: "[", ui.KeyBracketRight: "]", ui.KeyQuote: "'",
 }
 
 // keyName returns the name of a key, or "" if nothing uses it.

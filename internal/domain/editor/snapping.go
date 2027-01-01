@@ -31,6 +31,7 @@ func (e *Editor) Snapping() bool { return e.snapping }
 // ToggleSnapping turns snapping to other elements on or off.
 func (e *Editor) ToggleSnapping() {
 	e.snapping = !e.snapping
+	e.grid.On = false
 	e.guiding = guiding{}
 	e.revision++
 }
@@ -38,8 +39,9 @@ func (e *Editor) ToggleSnapping() {
 // Guides are the lines to what the elements being changed are lined up with.
 func (e *Editor) Guides() []snap.Line { return e.guiding.lines }
 
-// snaps tells whether something snaps now: Ctrl does the opposite of the setting.
-func (e *Editor) snaps(m Modifiers) bool { return e.snapping != m.Ctrl }
+// snaps tells whether something snaps to others now: Ctrl does the opposite of
+// the setting, but with a grid it only turns that off.
+func (e *Editor) snaps(m Modifiers) bool { return e.snapping != m.Ctrl && (!m.Ctrl || !e.grid.On) }
 
 func (e *Editor) snapDistance() float64 { return snap.Distance / e.view.Zoom }
 
@@ -85,7 +87,7 @@ func (e *Editor) references(dragged map[string]bool) *snap.References {
 func (e *Editor) snapMove(from []*element.Element, by geom.Vector, m Modifiers) geom.Vector {
 	if !e.snaps(m) {
 		e.guide(nil)
-		return by
+		return e.moveOnGrid(e.movable(from), by, by, m)
 	}
 	var selected []*element.Element
 	for _, el := range from {
@@ -93,9 +95,19 @@ func (e *Editor) snapMove(from []*element.Element, by geom.Vector, m Modifiers) 
 			selected = append(selected, el)
 		}
 	}
-	by, lines := e.references(e.now.selected).Move(selected, by, e.snapDistance())
+	snapped, lines := e.references(e.now.selected).Move(selected, by, e.snapDistance())
 	e.guide(lines)
-	return by
+	return e.moveOnGrid(e.movable(from), by, snapped, m)
+}
+
+// movable are the elements that are dragged, as they were: those selected and
+// what is in frames, but not the elbow arrows that stay with others.
+func (e *Editor) movable(from []*element.Element) []*element.Element {
+	ids := e.moved(from)
+	return slices.DeleteFunc(slices.Clone(from), func(el *element.Element) bool {
+		return !ids[el.ID] || el.ContainerID != nil ||
+			el.IsElbowArrow() && slices.ContainsFunc([]*element.Binding{el.StartBinding, el.EndBinding}, func(b *element.Binding) bool { return b != nil && !ids[b.ElementID] })
+	})
 }
 
 // snapSide returns how much further to drag a side or corner of elements.
