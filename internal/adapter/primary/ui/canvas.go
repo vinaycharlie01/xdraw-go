@@ -3,6 +3,7 @@ package ui
 import (
 	"math"
 	"slices"
+	"time"
 
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
@@ -52,6 +53,39 @@ func (a *App) paint(p *ui.Painter, r ui.Rect) {
 		p.Fill(area, boxColor, 0)
 		p.StrokePath(outlineOf(element.Bounds{from[0], from[1], to[0], to[1]}, 0.5, 0), 1, selectionColor)
 	}
+	a.lasso(p)
+}
+
+const (
+	lassoDash   = 7
+	lassoPeriod = 14
+	lassoCycle  = 300 // ms
+)
+
+// lasso draws the path being drawn to select, dashed, with the dashes running.
+func (a *App) lasso(p *ui.Painter) {
+	path := a.editor.Lasso()
+	if len(path) < 2 {
+		return
+	}
+	v := a.editor.View()
+	line := new(ui.Path)
+	for i, pt := range path {
+		q := v.Pixel(pt)
+		if i == 0 {
+			line.MoveTo(float32(q[0]), float32(q[1]))
+		} else {
+			line.LineTo(float32(q[0]), float32(q[1]))
+		}
+	}
+	start := v.Pixel(path[0])
+	line.LineTo(float32(start[0]), float32(start[1]))
+	phase := float32(time.Now().UnixMilli()%lassoCycle) / lassoCycle
+	fill := new(ui.Path)
+	*fill = *line
+	p.FillPath(fill.Close(), boxColor)
+	p.StrokePath(line.Join(ui.RoundJoin).Cap(ui.RoundCap).Dash(-phase*lassoPeriod, lassoDash, lassoDash), 1, selectionColor)
+	p.AnimationFrame()
 }
 
 // guides shows what is lined up. It ports renderSnaps.ts.
