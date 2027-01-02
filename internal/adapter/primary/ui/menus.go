@@ -135,11 +135,12 @@ func (a *App) mainMenu() {
 func (a *App) extraTools() {
 	say := a.Texts.Text
 	ui.Show(func() bool { return a.menu.Get() == extraMenu }, func() {
-		centered(menuTop+8, 2*itemStep+15, func() {
-			ui.Box().Style(s.Width(menuWidth), s.Height(2*itemStep+15), s.Margin(0, 0, 0, barWidth-menuWidth), s.Background(island), s.Radius(8), islandShade).Children(func() {
+		centered(menuTop+8, 3*itemStep+15, func() {
+			ui.Box().Style(s.Width(menuWidth), s.Height(3*itemStep+15), s.Margin(0, 0, 0, barWidth-menuWidth), s.Background(island), s.Radius(8), islandShade).Children(func() {
 				a.items(
 					item{"frame", capitalize(say("toolBar.frame")), "F", a.act(func(e *editor.Editor) { e.ClickTool(tool.Frame) }), nil},
 					item{"image", capitalize(say("toolBar.image")), "9", a.insertImage, nil},
+					item{"lasso", capitalize(say("toolBar.lasso")), "", a.act(func(e *editor.Editor) { e.Prefer(tool.Lasso) }), nil},
 				)
 			})
 		})

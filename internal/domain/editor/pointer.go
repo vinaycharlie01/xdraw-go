@@ -33,7 +33,7 @@ func (e *Editor) Down(at geom.Point, m Modifiers, middle bool) {
 	e.Written(false)
 	e.guide(nil)
 	p := e.view.Scene(at)
-	e.pressedSelected = e.tools.Active.Type == tool.Selection && e.selectedAt(p)
+	e.pressedSelected = (e.tools.Active.Type == tool.Selection || e.tools.Active.Type == tool.Lasso) && e.selectedAt(p)
 	switch {
 	case middle || e.Panning():
 		e.gesture = e.pan(at)
@@ -43,6 +43,12 @@ func (e *Editor) Down(at geom.Point, m Modifiers, middle bool) {
 		switch t := e.tools.Active.Type; t {
 		case tool.Selection:
 			e.gesture = e.selecting(at, p, m)
+		case tool.Lasso:
+			if e.selectedAt(p) && !m.Shift {
+				e.gesture = e.selecting(at, p, m)
+			} else {
+				e.gesture = e.lassoing(p, m)
+			}
 		case tool.Rectangle, tool.Diamond, tool.Ellipse, tool.StickyNote, tool.Frame:
 			e.gesture = e.shaping(p, element.Type(t), m)
 		case tool.Line, tool.Arrow:

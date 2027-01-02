@@ -202,7 +202,7 @@ func (e *Editor) forgetLocked() {
 // clickLocked remembers the locked element that the pointer is released on.
 func (e *Editor) clickLocked(at geom.Point) {
 	p := e.view.Scene(at)
-	if e.tools.Active.Type != tool.Selection || e.box != nil || e.dragging || e.pressedSelected {
+	if e.tools.Active.Type != tool.Selection && e.tools.Active.Type != tool.Lasso || e.box != nil || e.lasso != nil || e.dragging || e.pressedSelected {
 		e.forgetLocked()
 		return
 	}

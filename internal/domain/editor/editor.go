@@ -52,11 +52,12 @@ type Editor struct {
 	line     *line      // being drawn click by click
 	space    bool
 	box      *element.Bounds
-	near     *Attachment // what the arrow being drawn or bent would be attached to
-	bent     bool        // an arrow, by the pressed pointer
-	dragging bool        // what is selected, by the pressed pointer
-	target   string      // the frame that it would go into
-	framing  string      // the frame that is being drawn
+	lasso    []geom.Point // the path being drawn to select, or nil
+	near     *Attachment  // what the arrow being drawn or bent would be attached to
+	bent     bool         // an arrow, by the pressed pointer
+	dragging bool         // what is selected, by the pressed pointer
+	target   string       // the frame that it would go into
+	framing  string       // the frame that is being drawn
 	// the pointer was pressed on something selected that isn't locked
 	pressedSelected bool
 	erasing         erasing
@@ -158,7 +159,7 @@ func (e *Editor) Bending() bool { return e.Pressed() && e.bent || e.line != nil 
 
 // Drawing tells whether something new is being drawn.
 func (e *Editor) Drawing() bool {
-	return e.line != nil || e.Pressed() && !e.Panning() && e.tools.Active.Type != tool.Selection
+	return e.line != nil || e.Pressed() && !e.Panning() && e.tools.Active.Type != tool.Selection && e.tools.Active.Type != tool.Lasso
 }
 
 // Revision grows with every change that is worth saving.

@@ -421,6 +421,7 @@ func TestLook(t *testing.T) {
 		{"points box", append(crooked, "ctrl Enter", "shift+press 413,201 450,260 550,340")},
 		{"polygon", []string{"key l", "tap 300,300", "move 400,200", "tap 400,200", "move 500,300", "tap 500,300", "key Escape", "choose color-top-pick-#ffc9c9", "move 800,650"}},
 		{"box", []string{"key r", "drag 400,300 500,350 600,420", "click selection", "drag 300,250 400,300 500,500"}},
+		{"lasso", []string{"key r", "choose color-top-pick-#ffc9c9", "drag 400,250 500,300 580,380", "key r", "drag 700,280 750,320 820,400", "click selection", "press 320,180 600,180 900,180 900,480 320,480 320,180"}},
 		{"guides move", []string{"key r", "drag 300,250 350,300 400,330", "key r", "drag 600,500 650,530 720,560", "alt s", "press 660,530 640,520 463,363"}},
 		{"guides gap", []string{
 			"key r", "drag 400,350 450,380 500,410", "key r", "drag 600,350 650,380 700,410", "key r", "drag 900,600 930,620 960,640", "alt s",

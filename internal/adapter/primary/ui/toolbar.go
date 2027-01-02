@@ -159,8 +159,13 @@ func (a *App) tools(now tool.Active) {
 	lock.show(4, 4, buttonSize)
 	divider(44, 10, 24)
 	for i, t := range buttons {
-		b := button{icon: string(t), label: capitalize(a.Texts.Text("toolBar."+string(t))) + " — " + a.shortcut(t), on: now.Type == t,
-			fill: tool.Get(t).Fillable, click: a.act(func(e *editor.Editor) { e.ClickTool(t) })}
+		shown, on, click := t, now.Type == t, t
+		if t == tool.Selection && a.editor.Tools().Preferred == tool.Lasso {
+			shown, click = tool.Lasso, tool.Lasso
+			on = now.Type == tool.Lasso
+		}
+		b := button{icon: string(shown), label: capitalize(a.Texts.Text("toolBar."+string(shown))) + " — " + a.shortcut(t), on: on,
+			fill: tool.Get(shown).Fillable, click: a.act(func(e *editor.Editor) { e.ClickTool(click) })}
 		if t != tool.Hand {
 			b.letter = letter(t)
 		}
